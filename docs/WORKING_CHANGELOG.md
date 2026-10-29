@@ -5,6 +5,7 @@ Internal source material for public release notes; keep entries understandable t
 ## Unreleased
 
 ### Added
+- Review previews now show available images while sharper versions load from Photos or iCloud, with a small loading indicator and a retry action if an upgrade fails. Upcoming groups are prefetched within a bounded window, and obsolete requests are cancelled as you navigate.
 - 
 
 ### Changed

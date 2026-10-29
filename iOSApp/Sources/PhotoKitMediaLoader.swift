@@ -1,6 +1,7 @@
 @preconcurrency import AVFoundation
 @preconcurrency import Photos
 @preconcurrency import PhotosUI
+import PhotosSortCore
 import SwiftUI
 import UIKit
 
@@ -12,16 +13,18 @@ enum PhotoKitMediaLoader {
         for asset: PHAsset,
         targetSize: CGSize,
         deliveryMode: PHImageRequestOptionsDeliveryMode,
+        onPreview: (@Sendable (UIImage) -> Void)? = nil,
         progress: (@Sendable (Double) -> Void)? = nil
     ) async -> UIImage? {
-        let relay = MediaRequestLatch<UIImage> { imageManager.cancelImageRequest($0) }
+        let manager = imageManager
+        let relay = CancellableMediaRequest<MediaValueBox<UIImage>, PHImageRequestID> { manager.cancelImageRequest($0) }
         let result: MediaValueBox<UIImage>? = await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
-                relay.install(continuation)
+                guard relay.install(continuation) else { return }
                 let options = PHImageRequestOptions()
                 options.isNetworkAccessAllowed = true
                 options.deliveryMode = deliveryMode
-                options.resizeMode = deliveryMode == .opportunistic ? .fast : .exact
+                options.resizeMode = .exact
                 options.progressHandler = { fraction, _, _, _ in progress?(fraction) }
                 let id = imageManager.requestImage(
                     for: asset,
@@ -29,10 +32,13 @@ enum PhotoKitMediaLoader {
                     contentMode: .aspectFit,
                     options: options
                 ) { image, info in
+                    guard relay.isActive else { return }
                     if info?[PHImageCancelledKey] as? Bool == true || info?[PHImageErrorKey] != nil {
                         relay.finish(nil)
                     } else if deliveryMode == .fastFormat || info?[PHImageResultIsDegradedKey] as? Bool != true {
-                        relay.finish(image)
+                        relay.finish(image.map(MediaValueBox.init))
+                    } else if let image {
+                        onPreview?(image)
                     }
                 }
                 relay.setRequestID(id)

@@ -14,6 +14,7 @@ struct AssetCardView: View {
     let onSelected: () -> Void
 
     @State private var image: NSImage?
+    @State private var loadState = ProgressivePreviewState()
 
     var body: some View {
         let cardBackground = UITheme.cardBackground(for: colorScheme, isHighlighted: isHighlighted)
@@ -53,6 +54,13 @@ struct AssetCardView: View {
                 }
                 .frame(height: imageHeight)
                 .clipShape(RoundedRectangle(cornerRadius: 10))
+                .overlay(alignment: .bottomLeading) {
+                    if loadState.isLoading && image != nil {
+                        ProgressView().controlSize(.mini).padding(5)
+                            .background(.regularMaterial, in: Circle()).padding(5)
+                            .accessibilityLabel("Loading higher resolution thumbnail")
+                    }
+                }
 
                 HStack(alignment: .top) {
                     mediaBadgeStrip
@@ -154,24 +162,15 @@ struct AssetCardView: View {
 
         return card.task(id: "\(assetID)-\(Int(imageHeight))") {
             let side = max(320, imageHeight * 1.6)
-            if let quick = await viewModel.thumbnail(
-                for: assetID,
-                side: side,
-                deliveryMode: .opportunistic
-            ) {
-                guard !Task.isCancelled else { return }
-                image = quick
-            }
-
-            if let highQuality = await viewModel.thumbnail(
-                for: assetID,
-                side: side,
-                deliveryMode: .highQualityFormat
-            ) {
-                guard !Task.isCancelled else { return }
-                image = highQuality
-            }
+            image = viewModel.cachedThumbnail(for: assetID, side: side)
+            let generation = loadState.begin(pixelCount: image?.previewPixelCount ?? 0)
+            let final = await viewModel.thumbnail(for: assetID, side: side, onPreview: { preview in
+                if loadState.acceptPreview(pixelCount: preview.previewPixelCount, generation: generation) { image = preview }
+            })
+            guard !Task.isCancelled, loadState.finish(hasImage: final != nil, generation: generation) else { return }
+            if let final { image = final }
         }
+        .onDisappear { loadState.cancel() }
     }
 
     private var statusBadge: some View {

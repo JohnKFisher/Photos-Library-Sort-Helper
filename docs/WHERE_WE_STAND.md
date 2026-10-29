@@ -3,7 +3,7 @@
 ## Current Source Version
 
 - Marketing version: `2.5.5` (`VERSION`)
-- Build number: `66` (`BUILD_NUMBER`)
+- Build number: authoritative value in `BUILD_NUMBER`; local build/test scripts increment it before each app build.
 - The repository-root version files feed both the Mac package and iOS target. The Mac app Bundle ID is `com.sidelarklabs.photoslibrarysorthelper`; the iOS app Bundle ID is `com.sidelarklabs.photoslibrarysorthelper.ios` and its UI-test target is `com.sidelarklabs.photoslibrarysorthelper.iosUITests`. The Mac deployment target, architectures, signing configuration, package name, and release workflow remain in place.
 - A successful local build is not a signed or published release. `dist/` artifacts can lag source.
 
@@ -24,19 +24,20 @@ The Mac app remains the established local-first Photos and Folder review tool. P
 - Existing Mac-native scenes, Settings/About, menus and keyboard commands, Finder integration, Photos review, and conservative Folder workflow remain.
 - Universal iPhone/iPad Photos-only target with Review Console navigation, Keep-first/Discard-first, local pending review, comparison, media inspection, conflict handling, and the same compact Photo-First classification indicators in photo navigation.
 - Mac Photos comparison and explicit image, Live Photo, and video inspection. Folder mode remains on its established review/commit path.
+- Progressive iPhone/iPad/Mac review images and thumbnail cards retain available previews while higher-resolution versions load inline. Loading indicators remain visible during upgrades; selected previews offer retry after failure. Active review prefetches at most twelve review-sized still images/posters across the next two groups, serially, with cancellation on navigation, exit, or backgrounding. Memory-limited caches may evict speculative images; full video and Live Photo playback resources remain on demand.
 - Mac thumbnail cards and iOS photo navigators show small bottom-right Keep, Discard, or Edit indicators. Fill/outline/dash treatment separates explicit, implicit, and staged-default states; accessibility labels carry the full state.
 - Photos access is deferred until an explicit Photos action. iOS launch and review-mode selection do not request permission.
 - Folder scans and previews stay anchored to no-follow directory/file descriptors while reading media metadata, reject selected symlink roots and replaced directory chains, and keep video access descriptor-backed. Folder commits anchor directory descriptors, reject symlink traversal and changed scanned-file identities, and use exclusive no-overwrite moves. Progress and cancellation are visible in the commit summary; a partial cancel leaves already moved files in place, preserves the remaining explicit review choices after rescan, and does not complete the batch.
 - Mac Photos queue rechecks and iOS membership rechecks serialize against scans/commits so stale membership observations cannot race active work.
 - On first launch with the new Mac Bundle ID, the app makes a validated, one-time copy of local Application Support data from the former Mac Bundle ID; it uses the retired legacy Bundle ID only when the former current-ID folder has no state. It retains every old directory and uses SQLite's backup API for a consistent database snapshot. If the destination already contains unrelated state or an older app is still running, migration stops and preserves the existing data.
 - macOS may require Photos access to be granted again after the Mac Bundle ID change.
-- This identity change has not been repackaged for Mac yet. The most recent packaged Mac build is build 63 and still uses the former `com.jkfisher.photoslibrarysorthelper` identifier. The latest automated test snapshot used build 67; the checked-out source metadata is build 66.
+- This identity change has not been repackaged for Mac yet. The most recent packaged Mac build is build 63 and still uses the former `com.jkfisher.photoslibrarysorthelper` identifier.
 - The new iOS Bundle ID uses a separate app sandbox. Any data left in an installed `com.jkfisher.photoslibrarysorthelper.ios` app container is not automatically transferred by this change.
 
 ## Automated Verification
 
-- Swift package and Mac regression suite: 74 tests passed, including bundle-ID migration, SQLite import/revision/replay behavior, exact-scope group restoration, calendar date boundaries, Folder symlink and replaced-directory/file rejection, no-overwrite collisions, progress cancellation, post-cancel review-choice preservation, successful empty-source completion after a full Folder commit, and existing review/session invariants.
-- iOS simulator UI suite: 2/2 passed on iPhone 18 Pro and 2/2 on iPad Pro 11-inch (iOS 27.0) from the latest source snapshot. Both cover no Photos prompt at launch and changing review mode without Photos work.
+- Swift package and Mac regression suite: 95 tests passed, including progressive-preview callback ordering, cancellation without a PhotoKit callback, bounded prefetch ordering/navigation cancellation, stable active-pass group counters, bundle-ID migration, SQLite import/revision/replay behavior, exact-scope group restoration, calendar date boundaries, Folder symlink and replaced-directory/file rejection, no-overwrite collisions, progress cancellation, post-cancel review-choice preservation, successful empty-source completion after a full Folder commit, and existing review/session invariants.
+- An earlier iOS simulator UI snapshot passed 2/2 on iPhone 18 Pro and 2/2 on iPad Pro 11-inch (iOS 27.0), covering no Photos prompt at launch and changing review mode without Photos work. The progressive-preview source passes a generic simulator build for arm64/x86_64, but its UI suite has not been rerun: the installed CoreSimulator service is older than the Xcode simulator tooling. Real Photos/iCloud progressive loading remains unverified.
 - Universal Mac app packaging completed at build 63 before this bundle-ID change. That former-ID ad-hoc signed arm64/x86_64 app passed codesign verification; its generated DMG checksum passed `hdiutil verify`.
 - Packaging directly inside repository `dist/` is affected by the workspace's File Provider metadata, which reattaches `com.apple.FinderInfo` during codesign verification. The validated app and DMG were staged under `/private/tmp`; the pre-existing `dist/.DS_Store` was preserved.
 

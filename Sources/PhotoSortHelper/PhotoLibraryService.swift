@@ -471,80 +471,39 @@ final class PhotoLibraryService: @unchecked Sendable {
         for asset: PHAsset,
         targetSize: CGSize,
         contentMode: PHImageContentMode = .aspectFill,
-        deliveryMode: PHImageRequestOptionsDeliveryMode = .highQualityFormat
+        deliveryMode: PHImageRequestOptionsDeliveryMode = .highQualityFormat,
+        onPreview: (@Sendable (ImageBox) -> Void)? = nil,
+        progress: (@Sendable (Double) -> Void)? = nil
     ) async -> NSImage? {
-        let cancellationState = PhotoRequestCancellationState()
-        let imageBox = await withTaskCancellationHandler(operation: {
-            await withCheckedContinuation { (continuation: CheckedContinuation<ImageBox, Never>) in
+        let manager = imageManager
+        let relay = CancellableMediaRequest<ImageBox, PHImageRequestID> { manager.cancelImageRequest($0) }
+        let imageBox = await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                guard relay.install(continuation) else { return }
                 let options = PHImageRequestOptions()
                 options.deliveryMode = deliveryMode
                 options.resizeMode = .fast
                 options.isNetworkAccessAllowed = true
                 options.isSynchronous = false
-
-                let resumeLock = NSLock()
-                var didResume = false
-                func resumeOnce(_ image: NSImage?) {
-                    resumeLock.lock()
-                    guard !didResume else {
-                        resumeLock.unlock()
-                        return
-                    }
-                    didResume = true
-                    resumeLock.unlock()
-                    continuation.resume(returning: ImageBox(image: image))
-                }
-
-                let requestID = imageManager.requestImage(
-                    for: asset,
-                    targetSize: targetSize,
-                    contentMode: contentMode,
-                    options: options
+                options.progressHandler = { fraction, _, _, _ in progress?(fraction) }
+                let id = manager.requestImage(
+                    for: asset, targetSize: targetSize, contentMode: contentMode, options: options
                 ) { image, info in
-                    let cancelled = (info?[PHImageCancelledKey] as? Bool) ?? false
-                    if cancelled || cancellationState.isCancelled {
-                        resumeOnce(nil)
-                        return
-                    }
-
-                    if info?[PHImageErrorKey] != nil {
-                        resumeOnce(nil)
-                        return
-                    }
-
-                    let isDegraded = (info?[PHImageResultIsDegradedKey] as? Bool) ?? false
-
-                    switch deliveryMode {
-                    case .highQualityFormat:
-                        guard !isDegraded else {
-                            return
-                        }
-                        resumeOnce(image)
-                    case .opportunistic, .fastFormat:
-                        if let image {
-                            resumeOnce(image)
-                        } else if !isDegraded {
-                            resumeOnce(nil)
-                        }
-                    @unknown default:
-                        if let image {
-                            resumeOnce(image)
-                        } else if !isDegraded {
-                            resumeOnce(nil)
-                        }
+                    guard relay.isActive else { return }
+                    if info?[PHImageCancelledKey] as? Bool == true || info?[PHImageErrorKey] != nil {
+                        relay.finish(nil)
+                    } else if deliveryMode == .fastFormat || info?[PHImageResultIsDegradedKey] as? Bool != true {
+                        relay.finish(ImageBox(image: image))
+                    } else if let image {
+                        onPreview?(ImageBox(image: image))
                     }
                 }
-
-                if !cancellationState.setRequestID(requestID) {
-                    imageManager.cancelImageRequest(requestID)
-                    resumeOnce(nil)
-                }
+                relay.setRequestID(id)
             }
-        }, onCancel: {
-            cancellationState.cancel(using: imageManager)
-        })
-
-        return imageBox.image
+        } onCancel: {
+            relay.cancel()
+        }
+        return imageBox?.image
     }
 
     @MainActor

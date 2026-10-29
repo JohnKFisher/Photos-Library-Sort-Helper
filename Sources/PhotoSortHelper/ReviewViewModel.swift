@@ -162,7 +162,13 @@ final class ReviewViewModel: NSObject, ObservableObject, PHPhotoLibraryChangeObs
         folderLibraryService: folderLibraryService
     )
 
-    private let thumbnailCache = NSCache<NSString, NSImage>()
+    private let thumbnailCache: NSCache<NSString, NSImage> = {
+        let cache = NSCache<NSString, NSImage>()
+        cache.totalCostLimit = 128 * 1_024 * 1_024
+        return cache
+    }()
+    private var previewPrefetchActive = true
+    private var previewPrefetchOwner: UUID?
     private var thumbnailKeysByItemID: [String: Set<String>] = [:]
     private var photoAssetLookup: [String: PHAsset] = [:]
     private var itemLookup: [String: ReviewItem] = [:]
@@ -293,12 +299,29 @@ final class ReviewViewModel: NSObject, ObservableObject, PHPhotoLibraryChangeObs
     }
 
     func appDidBecomeActive() async {
+        previewPrefetchActive = true
         guard persistenceSetupError == nil else { return }
         authorizationStatus = libraryService.currentAuthorizationStatus()
+        schedulePrefetchAndCacheMaintenance()
         guard isAuthorized else { return }
         registerPhotoLibraryObserverIfNeeded()
         await refreshAlbums()
         recheckPhotoQueueIfBound()
+    }
+
+    func appDidBecomeInactive() {
+        previewPrefetchActive = false
+        prefetchTask?.cancel()
+    }
+
+    func reviewPreviewDidAppear(owner: UUID) {
+        previewPrefetchOwner = owner
+        schedulePrefetchAndCacheMaintenance()
+    }
+    func reviewPreviewDidDisappear(owner: UUID) {
+        guard previewPrefetchOwner == owner else { return }
+        previewPrefetchOwner = nil
+        prefetchTask?.cancel()
     }
 
     nonisolated func photoLibraryDidChange(_ changeInstance: PHChange) {
@@ -1004,7 +1027,7 @@ final class ReviewViewModel: NSObject, ObservableObject, PHPhotoLibraryChangeObs
     func previousGroup() {
         guard currentGroupIndex > 0 else { return }
         currentGroupIndex -= 1
-        cancelPrefetchAndMaintainCaches()
+        schedulePrefetchAndCacheMaintenance()
         scheduleSessionSave()
     }
 
@@ -1333,56 +1356,72 @@ final class ReviewViewModel: NSObject, ObservableObject, PHPhotoLibraryChangeObs
         scheduleEstimatedDiscardSizeRefresh()
     }
 
+    private func thumbnailKey(_ assetID: String, side: CGFloat, contentMode: PHImageContentMode, final: Bool) -> NSString {
+        "\(assetID)-\(Int(side))-\(contentMode == .aspectFit ? "fit" : "fill")-\(final ? "hq" : "partial")" as NSString
+    }
+
+    func cachedThumbnail(for assetID: String, side: CGFloat, contentMode: PHImageContentMode = .aspectFill, finalOnly: Bool = false) -> NSImage? {
+        if let image = thumbnailCache.object(forKey: thumbnailKey(assetID, side: side, contentMode: contentMode, final: true)) { return image }
+        guard !finalOnly else { return nil }
+        let partial = thumbnailCache.object(forKey: thumbnailKey(assetID, side: side, contentMode: contentMode, final: false))
+        // A full-frame image can seed a cropped card, but a cropped card must
+        // never stand in for the full-frame inspection preview.
+        if contentMode == .aspectFill {
+            let fullFrame = thumbnailCache.object(forKey: thumbnailKey(assetID, side: 2_000, contentMode: .aspectFit, final: true))
+            return [partial, fullFrame].compactMap { $0 }.max { $0.previewPixelCount < $1.previewPixelCount }
+        }
+        return partial
+    }
+
+    private func cacheThumbnail(_ image: NSImage, for assetID: String, key: NSString) {
+        thumbnailCache.setObject(image, forKey: key, cost: Int(image.previewPixelCount * 4))
+        thumbnailKeysByItemID[assetID, default: []].insert(key as String)
+    }
+
     func thumbnail(
         for assetID: String,
         side: CGFloat = 320,
         contentMode: PHImageContentMode = .aspectFill,
-        deliveryMode: PHImageRequestOptionsDeliveryMode = .highQualityFormat
+        deliveryMode: PHImageRequestOptionsDeliveryMode = .opportunistic,
+        onPreview: (@MainActor (NSImage) -> Void)? = nil,
+        progress: (@MainActor (Double) -> Void)? = nil
     ) async -> NSImage? {
         guard !Task.isCancelled else { return nil }
-
-        let modeSuffix = contentMode == .aspectFit ? "fit" : "fill"
-        let deliverySuffix: String = {
-            switch deliveryMode {
-            case .fastFormat: return "fast"
-            case .opportunistic: return "op"
-            default: return "hq"
-            }
-        }()
-        let cacheKey = NSString(string: "\(assetID)-\(Int(side))-\(modeSuffix)-\(deliverySuffix)")
-        if let cached = thumbnailCache.object(forKey: cacheKey) {
-            return cached
-        }
-
-        guard let item = itemLookup[assetID] else {
-            return nil
-        }
-
+        let isFinal = deliveryMode != .fastFormat
+        let cacheKey = thumbnailKey(assetID, side: side, contentMode: contentMode, final: isFinal)
+        if let cached = thumbnailCache.object(forKey: cacheKey) { return cached }
+        guard let item = itemLookup[assetID] else { return nil }
+        let generation = sessionGeneration
         let thumbnail: NSImage?
         switch item.source {
         case .photoAsset:
             guard let asset = photoAssetLookup[assetID] else { return nil }
             thumbnail = await libraryService.requestThumbnail(
-                for: asset,
-                targetSize: CGSize(width: side, height: side),
-                contentMode: contentMode,
-                deliveryMode: deliveryMode
+                for: asset, targetSize: CGSize(width: side, height: side),
+                contentMode: contentMode, deliveryMode: deliveryMode,
+                onPreview: { [weak self] box in
+                    Task { @MainActor in
+                        guard let self, self.sessionGeneration == generation, let image = box.image else { return }
+                        let key = self.thumbnailKey(assetID, side: side, contentMode: contentMode, final: false)
+                        if image.previewPixelCount > (self.thumbnailCache.object(forKey: key)?.previewPixelCount ?? 0) {
+                            self.cacheThumbnail(image, for: assetID, key: key)
+                        }
+                        onPreview?(image)
+                    }
+                }, progress: { [weak self] fraction in
+                    Task { @MainActor in
+                        guard let self, self.sessionGeneration == generation else { return }
+                        progress?(fraction)
+                    }
+                }
             )
         case .file:
             thumbnail = await folderLibraryService.thumbnail(
-                for: item,
-                maxPixel: side,
-                sourceFolderURL: resolvedSourceFolderURL
+                for: item, maxPixel: side, sourceFolderURL: resolvedSourceFolderURL
             )
         }
-
-        guard !Task.isCancelled else { return nil }
-
-        if let thumbnail {
-            thumbnailCache.setObject(thumbnail, forKey: cacheKey)
-            thumbnailKeysByItemID[assetID, default: []].insert(cacheKey as String)
-        }
-
+        guard !Task.isCancelled, sessionGeneration == generation else { return nil }
+        if let thumbnail { cacheThumbnail(thumbnail, for: assetID, key: cacheKey) }
         return thumbnail
     }
 
@@ -2458,18 +2497,14 @@ final class ReviewViewModel: NSObject, ObservableObject, PHPhotoLibraryChangeObs
         trimCachesForCurrentWindow()
 
         prefetchTask?.cancel()
-        prefetchTask = Task { [weak self] in
+        guard previewPrefetchActive, previewPrefetchOwner != nil,
+              selectedSourceKind == .folder || isAuthorized else { return }
+        prefetchTask = Task(priority: .background) { [weak self] in
             guard let self else { return }
             try? await Task.sleep(nanoseconds: 150_000_000)
             guard !Task.isCancelled else { return }
             await self.prefetchNextGroupItems()
         }
-    }
-
-    private func cancelPrefetchAndMaintainCaches() {
-        prefetchTask?.cancel()
-        prefetchTask = nil
-        trimCachesForCurrentWindow()
     }
 
     private func trimCachesForCurrentWindow() {
@@ -2501,23 +2536,10 @@ final class ReviewViewModel: NSObject, ObservableObject, PHPhotoLibraryChangeObs
     }
 
     private func prefetchNextGroupItems() async {
-        let nextIndex = currentGroupIndex + 1
-        guard groups.indices.contains(nextIndex) else { return }
-        let nextItemIDs = Array(groups[nextIndex].itemIDs.prefix(12))
-        guard !nextItemIDs.isEmpty else { return }
-
-        for itemID in nextItemIDs {
-            if Task.isCancelled { return }
-            _ = await thumbnail(for: itemID, side: 320, contentMode: .aspectFill, deliveryMode: .opportunistic)
-            if Task.isCancelled { return }
-            _ = await thumbnail(for: itemID, side: 320, contentMode: .aspectFill, deliveryMode: .highQualityFormat)
-        }
-
-        if let firstID = nextItemIDs.first {
-            if Task.isCancelled { return }
-            _ = await thumbnail(for: firstID, side: 900, contentMode: .aspectFit, deliveryMode: .opportunistic)
-            if Task.isCancelled { return }
-            _ = await thumbnail(for: firstID, side: 2_000, contentMode: .aspectFit, deliveryMode: .highQualityFormat)
+        let ids = ReviewPreviewPrefetch.itemIDs(groups: groups.map(\.itemIDs), currentIndex: currentGroupIndex)
+        await ReviewPreviewPrefetch.load(itemIDs: ids) { id in
+            guard self.previewPrefetchActive else { return }
+            _ = await self.thumbnail(for: id, side: 2_000, contentMode: .aspectFit)
         }
     }
 
@@ -3616,5 +3638,12 @@ extension ReviewViewModel {
         }
         if canCreate, response == .alertSecondButtonReturn { return .create }
         return .cancel
+    }
+}
+
+extension NSImage {
+    var previewPixelCount: Double {
+        representations.map { Double($0.pixelsWide) * Double($0.pixelsHigh) }.max()
+            ?? Double(size.width * size.height)
     }
 }

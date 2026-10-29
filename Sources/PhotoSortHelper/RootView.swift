@@ -45,6 +45,8 @@ struct RootView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 Task { await viewModel.appDidBecomeActive() }
+            } else {
+                viewModel.appDidBecomeInactive()
             }
         }
         .sheet(isPresented: $viewModel.showDeleteConfirmation) {
@@ -1116,8 +1118,13 @@ private struct ReviewGroupView: View {
     private struct PreviewRequest: Hashable {
         let groupID: UUID
         let assetID: String?
+        let revision: UUID
     }
 
+    @State private var prefetchOwner = UUID()
+    @State private var previewRevision = UUID()
+    @State private var imageLoadState = ProgressivePreviewState()
+    @State private var imageDownloadProgress = 0.0
     @State private var hoverPreviewImage: NSImage?
     @State private var hoverPreviewPlayer: AVPlayer?
     @State private var hoverPreviewResourceLease: AnyObject?
@@ -1153,7 +1160,7 @@ private struct ReviewGroupView: View {
     }
 
     private var previewRequest: PreviewRequest {
-        PreviewRequest(groupID: group.id, assetID: highlightedAssetID)
+        PreviewRequest(groupID: group.id, assetID: highlightedAssetID, revision: previewRevision)
     }
 
     private var activePreviewIsVideo: Bool {
@@ -1232,6 +1239,7 @@ private struct ReviewGroupView: View {
         .animation(.spring(response: 0.26, dampingFraction: 0.84), value: viewModel.discardCountTotalReviewed)
         .animation(.easeInOut(duration: 0.18), value: viewModel.reviewedGroupCount)
         .onAppear {
+            viewModel.reviewPreviewDidAppear(owner: prefetchOwner)
             viewModel.ensureHighlightedAsset(in: group)
             viewModel.markGroupReviewed(group)
         }
@@ -1247,6 +1255,7 @@ private struct ReviewGroupView: View {
         }
         .onDisappear {
             resetPreviewState()
+            viewModel.reviewPreviewDidDisappear(owner: prefetchOwner)
         }
         .sheet(item: $inspectionRequest) { request in
             PhotosInspectionWorkspace(request: request)
@@ -1255,72 +1264,46 @@ private struct ReviewGroupView: View {
     }
 
     private func loadPreview(for request: PreviewRequest) async {
+        let preserved = loadedPreviewRequest?.assetID == request.assetID ? hoverPreviewImage : nil
         resetPreviewState()
-
-        guard let activeID = request.assetID else {
-            return
+        guard let activeID = request.assetID else { return }
+        let isVideo = viewModel.isVideo(assetID: activeID)
+        let cachedFinal = viewModel.cachedThumbnail(for: activeID, side: 2_000, contentMode: .aspectFit, finalOnly: true)
+        hoverPreviewImage = cachedFinal ?? [
+            viewModel.cachedThumbnail(for: activeID, side: 2_000, contentMode: .aspectFit),
+            viewModel.cachedThumbnail(for: activeID, side: 900, contentMode: .aspectFit), preserved
+        ].compactMap { $0 }.max { $0.previewPixelCount < $1.previewPixelCount }
+        loadedPreviewRequest = request
+        hoverPreviewLoadingVideo = isVideo
+        let generation = imageLoadState.begin(pixelCount: hoverPreviewImage?.previewPixelCount ?? 0, hasFinalImage: cachedFinal != nil)
+        if cachedFinal == nil {
+            let image = await viewModel.thumbnail(
+                for: activeID, side: isVideo ? 900 : 2_000, contentMode: .aspectFit,
+                deliveryMode: isVideo ? .fastFormat : .opportunistic,
+                onPreview: { preview in
+                    guard isCurrentPreview(request), imageLoadState.acceptPreview(pixelCount: preview.previewPixelCount, generation: generation) else { return }
+                    hoverPreviewImage = preview
+                }, progress: { fraction in
+                    guard isCurrentPreview(request), imageLoadState.acceptsProgress(generation: generation) else { return }
+                    imageDownloadProgress = fraction
+                }
+            )
+            guard isCurrentPreview(request), imageLoadState.finish(hasImage: image != nil, generation: generation) else { return }
+            if let image { hoverPreviewImage = image }
         }
-
-        if viewModel.isVideo(assetID: activeID) {
-            hoverPreviewLoadingVideo = true
-
-            if let quickPreview = await viewModel.thumbnail(
-                for: activeID,
-                side: 900,
-                contentMode: .aspectFit,
-                deliveryMode: .opportunistic
-            ), isCurrentPreview(request) {
-                hoverPreviewImage = quickPreview
-                loadedPreviewRequest = request
-            }
-
-            // Do not start an expensive Photos video request for a group the user
-            // has already navigated away from.
-            try? await Task.sleep(nanoseconds: 150_000_000)
-            guard isCurrentPreview(request) else {
-                return
-            }
-
-            let previewResult = await viewModel.previewPlayerResult(for: activeID)
-            guard isCurrentPreview(request) else {
-                return
-            }
-
-            switch previewResult {
-            case .ready(let player, let retainedResource):
-                hoverPreviewPlayer = player
-                hoverPreviewResourceLease = retainedResource
-                loadedPreviewRequest = request
-                hoverPreviewLoadingVideo = false
-                hoverPreviewVideoErrorMessage = nil
-                updateVideoPlaybackState()
-
-            case .unavailable(let message):
-                hoverPreviewLoadingVideo = false
-                hoverPreviewVideoErrorMessage = message
-            }
-
-            return
-        }
-
-        if let quickPreview = await viewModel.thumbnail(
-            for: activeID,
-            side: 900,
-            contentMode: .aspectFit,
-            deliveryMode: .opportunistic
-        ), isCurrentPreview(request) {
-            hoverPreviewImage = quickPreview
-            loadedPreviewRequest = request
-        }
-
-        if let highQualityPreview = await viewModel.thumbnail(
-            for: activeID,
-            side: 2_000,
-            contentMode: .aspectFit,
-            deliveryMode: .highQualityFormat
-        ), isCurrentPreview(request) {
-            hoverPreviewImage = highQualityPreview
-            loadedPreviewRequest = request
+        guard isVideo else { return }
+        try? await Task.sleep(for: .milliseconds(150))
+        guard isCurrentPreview(request) else { return }
+        let result = await viewModel.previewPlayerResult(for: activeID)
+        guard isCurrentPreview(request) else { return }
+        hoverPreviewLoadingVideo = false
+        switch result {
+        case .ready(let player, let retainedResource):
+            hoverPreviewPlayer = player
+            hoverPreviewResourceLease = retainedResource
+            updateVideoPlaybackState()
+        case .unavailable(let message):
+            hoverPreviewVideoErrorMessage = message
         }
     }
 
@@ -1329,6 +1312,8 @@ private struct ReviewGroupView: View {
     }
 
     private func resetPreviewState() {
+        imageLoadState.cancel()
+        imageDownloadProgress = 0
         hoverPreviewPlayer?.pause()
         hoverPreviewPlayer = nil
         hoverPreviewResourceLease = nil
@@ -1536,6 +1521,10 @@ private struct ReviewGroupView: View {
             image: previewIsCurrent ? hoverPreviewImage : nil,
             player: previewIsCurrent ? hoverPreviewPlayer : nil,
             isVideo: activePreviewIsVideo,
+            isUpgradingImage: previewIsCurrent && imageLoadState.isLoading,
+            imageUpgradeFailed: previewIsCurrent && imageLoadState.failed && !activePreviewIsVideo,
+            imageDownloadProgress: imageDownloadProgress,
+            onRetry: { previewRevision = UUID() },
             isLoadingVideo: activePreviewIsVideo && (!previewIsCurrent || hoverPreviewLoadingVideo),
             videoPreviewErrorMessage: previewIsCurrent ? hoverPreviewVideoErrorMessage : nil,
             autoplayEnabled: viewModel.autoplayPreviewVideos,
@@ -1694,6 +1683,10 @@ private struct HoverZoomPanel: View {
     let image: NSImage?
     let player: AVPlayer?
     let isVideo: Bool
+    let isUpgradingImage: Bool
+    let imageUpgradeFailed: Bool
+    let imageDownloadProgress: Double
+    let onRetry: () -> Void
     let isLoadingVideo: Bool
     let videoPreviewErrorMessage: String?
     let autoplayEnabled: Bool
@@ -1768,6 +1761,11 @@ private struct HoverZoomPanel: View {
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .transition(.opacity)
+                } else if isUpgradingImage {
+                    ProgressView("Loading preview…")
+                } else if imageUpgradeFailed {
+                    Text("Preview unavailable. You can retry loading it.")
+                        .font(.subheadline).foregroundStyle(.secondary)
                 } else {
                     Text("Select or hover a thumbnail to preview it here.")
                         .font(.subheadline)
@@ -1775,7 +1773,21 @@ private struct HoverZoomPanel: View {
                         .transition(.opacity)
                 }
             }
-            .animation(.easeInOut(duration: 0.20), value: previewStateKey)
+            .overlay(alignment: .bottomTrailing) {
+                if isUpgradingImage && image != nil {
+                    HStack(spacing: 5) {
+                        ProgressView().controlSize(.mini)
+                        Text(imageDownloadProgress > 0 && imageDownloadProgress < 1
+                             ? "Loading · \(Int(imageDownloadProgress * 100))%" : "Loading…")
+                            .font(.caption2)
+                    }
+                    .padding(8).background(.regularMaterial, in: Capsule()).padding(18)
+                    .accessibilityLabel("Loading higher resolution preview")
+                } else if imageUpgradeFailed {
+                    Button("Retry", systemImage: "arrow.clockwise", action: onRetry)
+                        .controlSize(.small).padding(18)
+                }
+            }
             .overlay(alignment: .top) {
                 if image != nil || player != nil || isLoadingVideo || isVideo {
                     ViewThatFits(in: .horizontal) {
@@ -1813,25 +1825,6 @@ private struct HoverZoomPanel: View {
                     lineWidth: image != nil || player != nil || isLoadingVideo || isVideo ? 5 : 1
                 )
         )
-    }
-
-    private var previewStateKey: Int {
-        if player != nil {
-            return 1
-        }
-        if let image {
-            return ObjectIdentifier(image).hashValue
-        }
-        if isLoadingVideo {
-            return 2
-        }
-        if videoPreviewErrorMessage != nil {
-            return 4
-        }
-        if isVideo {
-            return 3
-        }
-        return 0
     }
 
     @ViewBuilder

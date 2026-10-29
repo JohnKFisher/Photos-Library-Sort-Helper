@@ -417,12 +417,12 @@ struct ReviewWorkspaceView: View {
                         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                 } else {
                     VStack(spacing: 12) {
-                        ProgressView()
-                        Text(model.isLoadingMedia ? "Loading from Photos…" : "Preparing photo…")
+                        if !model.previewLoadState.failed { ProgressView() }
+                        Text(model.previewLoadState.failed ? "Preview unavailable" : "Loading from Photos…")
                             .font(.footnote).foregroundStyle(.secondary)
-                        if model.iCloudProgress > 0 && model.iCloudProgress < 1 {
-                            ProgressView(value: model.iCloudProgress).frame(maxWidth: 180)
-                            Text("Waiting for iCloud · \(Int(model.iCloudProgress * 100))%")
+                        if model.previewDownloadProgress > 0 && model.previewDownloadProgress < 1 {
+                            ProgressView(value: model.previewDownloadProgress).frame(maxWidth: 180)
+                            Text("Waiting for iCloud · \(Int(model.previewDownloadProgress * 100))%")
                                 .font(.caption2).foregroundStyle(.secondary)
                         }
                     }
@@ -431,6 +431,20 @@ struct ReviewWorkspaceView: View {
                     ClassificationIndicator(decision: model.currentDecision(for: id), origin: model.currentOrigin(for: id), size: 24)
                         .padding(10)
                         .accessibilityLabel(model.statusDescription(for: id))
+                }
+            }
+            .overlay(alignment: .bottomTrailing) {
+                if model.previewLoadState.isLoading && model.currentThumbnail != nil {
+                    HStack(spacing: 5) {
+                        ProgressView().controlSize(.mini)
+                        Text("Loading…").font(.caption2)
+                    }
+                    .padding(8).background(.regularMaterial, in: Capsule()).padding(10)
+                    .accessibilityLabel("Loading higher resolution preview")
+                } else if model.previewLoadState.failed {
+                    Button("Retry", systemImage: "arrow.clockwise") { model.retrySelectedPreview() }
+                        .font(.caption).buttonStyle(.bordered)
+                        .padding(10)
                 }
             }
             .contentShape(Rectangle())
@@ -606,6 +620,7 @@ struct PhotoAssetThumbnail: View {
     @EnvironmentObject private var model: PhotosReviewModel
     let assetID: String
     @State private var image: UIImage?
+    @State private var loadState = ProgressivePreviewState()
 
     var body: some View {
         Group {
@@ -617,11 +632,24 @@ struct PhotoAssetThumbnail: View {
             }
         }
         .clipped()
-        .task(id: "\(assetID)|\(model.thumbnailRevision)") {
-            let loaded = await model.thumbnail(for: assetID)
-            guard !Task.isCancelled else { return }
-            image = loaded
+        .overlay(alignment: .topLeading) {
+            if loadState.isLoading {
+                ProgressView().controlSize(.mini).padding(4)
+                    .background(.regularMaterial, in: Circle()).padding(3)
+            }
         }
+        .task(id: "\(assetID)|\(model.thumbnailRevision)") {
+            image = model.cachedThumbnail(for: assetID)
+            let generation = loadState.begin(pixelCount: image?.previewPixelCount ?? 0)
+            let loaded = await model.thumbnail(for: assetID, onPreview: { preview in
+                if loadState.acceptPreview(pixelCount: preview.previewPixelCount, generation: generation) {
+                    image = preview
+                }
+            })
+            guard !Task.isCancelled, loadState.finish(hasImage: loaded != nil, generation: generation) else { return }
+            if let loaded { image = loaded }
+        }
+        .onDisappear { loadState.cancel() }
         .accessibilityHidden(true)
     }
 }
@@ -942,9 +970,9 @@ struct PhotoAssetInspector: View {
             }
         }
         guard !Task.isCancelled else { return }
-        image = await PhotoKitMediaLoader.image(for: asset, targetSize: CGSize(width: 2_400, height: 2_400), deliveryMode: .highQualityFormat) { progress in
+        image = await PhotoKitMediaLoader.image(for: asset, targetSize: CGSize(width: 2_400, height: 2_400), deliveryMode: .highQualityFormat, progress: { progress in
             Task { @MainActor in model.iCloudProgress = progress }
-        }
+        })
     }
 }
 
