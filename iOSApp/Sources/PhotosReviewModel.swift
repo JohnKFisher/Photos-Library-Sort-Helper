@@ -766,6 +766,16 @@ final class PhotosReviewModel: NSObject, ObservableObject, PHPhotoLibraryChangeO
         saveCurrentPosition()
     }
 
+    /// Advances only within the visible group. A swipe at either edge is a no-op.
+    func moveSelectedItem(by offset: Int) {
+        guard let group = currentGroup,
+              let selectedAssetID,
+              let index = group.itemIDs.firstIndex(of: selectedAssetID) else { return }
+        let destination = index + offset
+        guard group.itemIDs.indices.contains(destination) else { return }
+        selectItem(group.itemIDs[destination])
+    }
+
     private func thumbnailKey(_ assetID: String, size: CGSize, deliveryMode: PHImageRequestOptionsDeliveryMode) -> NSString {
         let quality: PHImageRequestOptionsDeliveryMode = deliveryMode == .fastFormat ? .fastFormat : .highQualityFormat
         return "\(assetID)|\(Int(size.width))x\(Int(size.height))|\(quality.rawValue)" as NSString

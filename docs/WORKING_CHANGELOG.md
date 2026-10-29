@@ -9,6 +9,7 @@ Internal source material for public release notes; keep entries understandable t
 - 
 
 ### Changed
+- On iPhone and iPad, pinch to zoom the selected preview, pan around while zoomed, and swipe between images in the current group. Swipes stop at the group's first and last images.
 - 
 
 ### Fixed

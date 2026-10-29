@@ -277,6 +277,11 @@ struct AlbumBindingView: View {
 struct ReviewWorkspaceView: View {
     @EnvironmentObject private var model: PhotosReviewModel
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @State private var imageScale: CGFloat = 1
+    @State private var lastMagnification: CGFloat = 1
+    @State private var imagePan = CGSize.zero
+    @GestureState private var dragTranslation = CGSize.zero
+    @GestureState private var isMagnifyingImage = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -401,67 +406,114 @@ struct ReviewWorkspaceView: View {
 
     private var selectedPhotoPanel: some View {
         VStack(spacing: 8) {
-            ZStack(alignment: .topTrailing) {
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .fill(Color(uiColor: .secondarySystemGroupedBackground))
-                if let player = model.currentVideoPlayer {
-                    VideoPlayer(player: player)
-                        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                } else if let live = model.currentLivePhoto {
-                    LivePhotoMediaView(livePhoto: live, startsPlayback: false)
-                        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                } else if let image = model.currentThumbnail {
-                    Image(uiImage: image)
-                        .resizable()
-                        .scaledToFit()
-                        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                } else {
-                    VStack(spacing: 12) {
-                        if !model.previewLoadState.failed { ProgressView() }
-                        Text(model.previewLoadState.failed ? "Preview unavailable" : "Loading from Photos…")
-                            .font(.footnote).foregroundStyle(.secondary)
-                        if model.previewDownloadProgress > 0 && model.previewDownloadProgress < 1 {
-                            ProgressView(value: model.previewDownloadProgress).frame(maxWidth: 180)
-                            Text("Waiting for iCloud · \(Int(model.previewDownloadProgress * 100))%")
-                                .font(.caption2).foregroundStyle(.secondary)
+            GeometryReader { geometry in
+                ZStack(alignment: .topTrailing) {
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .fill(Color(uiColor: .secondarySystemGroupedBackground))
+                    if let player = model.currentVideoPlayer {
+                        VideoPlayer(player: player)
+                            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    } else if let live = model.currentLivePhoto {
+                        LivePhotoMediaView(livePhoto: live, startsPlayback: false)
+                            .scaleEffect(imageScale)
+                            .offset(imageOffset(for: live, in: geometry.size))
+                    } else if let image = model.currentThumbnail {
+                        Image(uiImage: image)
+                            .resizable()
+                            .scaledToFit()
+                            .scaleEffect(imageScale)
+                            .offset(imageOffset(for: image, in: geometry.size))
+                    } else {
+                        VStack(spacing: 12) {
+                            if !model.previewLoadState.failed { ProgressView() }
+                            Text(model.previewLoadState.failed ? "Preview unavailable" : "Loading from Photos…")
+                                .font(.footnote).foregroundStyle(.secondary)
+                            if model.previewDownloadProgress > 0 && model.previewDownloadProgress < 1 {
+                                ProgressView(value: model.previewDownloadProgress).frame(maxWidth: 180)
+                                Text("Waiting for iCloud · \(Int(model.previewDownloadProgress * 100))%")
+                                    .font(.caption2).foregroundStyle(.secondary)
+                            }
                         }
                     }
-                }
-                if let id = model.selectedAssetID {
-                    ClassificationIndicator(decision: model.currentDecision(for: id), origin: model.currentOrigin(for: id), size: 24)
-                        .padding(10)
-                        .accessibilityLabel(model.statusDescription(for: id))
-                }
-            }
-            .overlay(alignment: .bottomTrailing) {
-                if model.previewLoadState.isLoading && model.currentThumbnail != nil {
-                    HStack(spacing: 5) {
-                        ProgressView().controlSize(.mini)
-                        Text("Loading…").font(.caption2)
+                    if let id = model.selectedAssetID {
+                        ClassificationIndicator(decision: model.currentDecision(for: id), origin: model.currentOrigin(for: id), size: 24)
+                            .padding(10)
+                            .accessibilityLabel(model.statusDescription(for: id))
                     }
-                    .padding(8).background(.regularMaterial, in: Capsule()).padding(10)
-                    .accessibilityLabel("Loading higher resolution preview")
-                } else if model.previewLoadState.failed {
-                    Button("Retry", systemImage: "arrow.clockwise") { model.retrySelectedPreview() }
-                        .font(.caption).buttonStyle(.bordered)
-                        .padding(10)
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .overlay(alignment: .bottomTrailing) {
+                    if model.previewLoadState.isLoading && model.currentThumbnail != nil {
+                        HStack(spacing: 5) {
+                            ProgressView().controlSize(.mini)
+                            Text("Loading…").font(.caption2)
+                        }
+                        .padding(8).background(.regularMaterial, in: Capsule()).padding(10)
+                        .accessibilityLabel("Loading higher resolution preview")
+                    } else if model.previewLoadState.failed {
+                        Button("Retry", systemImage: "arrow.clockwise") { model.retrySelectedPreview() }
+                            .font(.caption).buttonStyle(.bordered)
+                            .padding(10)
+                    }
+                }
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    if let id = model.selectedAssetID { model.openInspector(for: id) }
+                }
+                .simultaneousGesture(
+                    MagnifyGesture()
+                        .updating($isMagnifyingImage) { _, state, _ in state = true }
+                        .onChanged { value in
+                            imageScale = min(5, max(1, imageScale * value.magnification / max(lastMagnification, 0.001)))
+                            lastMagnification = value.magnification
+                        }
+                        .onEnded { _ in
+                            lastMagnification = 1
+                            if imageScale <= 1.02 {
+                                imageScale = 1
+                                imagePan = .zero
+                            }
+                        }
+                )
+                .simultaneousGesture(
+                    DragGesture(minimumDistance: 18)
+                        .updating($dragTranslation) { value, state, _ in state = value.translation }
+                        .onEnded { value in
+                            guard !isMagnifyingImage else { return }
+                            if imageScale > 1.02 {
+                                imagePan = boundedImageOffset(
+                                    CGSize(width: imagePan.width + value.translation.width, height: imagePan.height + value.translation.height),
+                                    for: model.currentThumbnail,
+                                    in: geometry.size
+                                )
+                                return
+                            }
+                            let horizontal = value.translation.width
+                            let vertical = value.translation.height
+                            guard abs(horizontal) >= 72, abs(horizontal) > abs(vertical) * 1.25 else { return }
+                            model.moveSelectedItem(by: horizontal < 0 ? 1 : -1)
+                        }
+                )
+                .accessibilityAction(named: Text("Next photo in group")) { model.moveSelectedItem(by: 1) }
+                .accessibilityAction(named: Text("Previous photo in group")) { model.moveSelectedItem(by: -1) }
+                .onChange(of: model.selectedAssetID) { _, _ in
+                    imageScale = 1
+                    lastMagnification = 1
+                    imagePan = .zero
+                }
+                .overlay(alignment: .bottomLeading) {
+                    if let asset = model.selectedAssetID.flatMap(model.assetForID) {
+                        Text(asset.creationDate?.formatted(date: .abbreviated, time: .shortened) ?? String(asset.localIdentifier.suffix(10)))
+                            .font(.caption.weight(.semibold))
+                            .lineLimit(1)
+                            .padding(.horizontal, 10).padding(.vertical, 6)
+                            .background(.ultraThinMaterial, in: Capsule())
+                            .padding(10)
+                            .accessibilityHidden(true)
+                    }
                 }
             }
-            .contentShape(Rectangle())
-            .onTapGesture {
-                if let id = model.selectedAssetID { model.openInspector(for: id) }
-            }
-            .overlay(alignment: .bottomLeading) {
-                if let asset = model.selectedAssetID.flatMap(model.assetForID) {
-                    Text(asset.creationDate?.formatted(date: .abbreviated, time: .shortened) ?? String(asset.localIdentifier.suffix(10)))
-                        .font(.caption.weight(.semibold))
-                        .lineLimit(1)
-                        .padding(.horizontal, 10).padding(.vertical, 6)
-                        .background(.ultraThinMaterial, in: Capsule())
-                        .padding(10)
-                        .accessibilityHidden(true)
-                }
-            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             HStack {
                 Text(model.selectedAssetID.map(model.statusDescription(for:)) ?? model.reviewMode.shortDefault)
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1)
@@ -474,6 +526,34 @@ struct ReviewWorkspaceView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func imageOffset(for image: UIImage, in container: CGSize) -> CGSize {
+        boundedImageOffset(
+            CGSize(width: imagePan.width + dragTranslation.width, height: imagePan.height + dragTranslation.height),
+            imageSize: image.size,
+            in: container
+        )
+    }
+
+    private func imageOffset(for livePhoto: PHLivePhoto, in container: CGSize) -> CGSize {
+        guard let image = model.currentThumbnail else { return .zero }
+        return imageOffset(for: image, in: container)
+    }
+
+    private func boundedImageOffset(_ offset: CGSize, for image: UIImage?, in container: CGSize) -> CGSize {
+        boundedImageOffset(offset, imageSize: image?.size, in: container)
+    }
+
+    private func boundedImageOffset(_ offset: CGSize, imageSize: CGSize?, in container: CGSize) -> CGSize {
+        guard imageScale > 1, let imageSize, imageSize.width > 0, imageSize.height > 0 else { return .zero }
+        let fit = min(container.width / imageSize.width, container.height / imageSize.height)
+        let maximumX = max(0, (imageSize.width * fit * imageScale - container.width) / 2)
+        let maximumY = max(0, (imageSize.height * fit * imageScale - container.height) / 2)
+        return CGSize(
+            width: min(maximumX, max(-maximumX, offset.width)),
+            height: min(maximumY, max(-maximumY, offset.height))
+        )
     }
 
     private var thumbnailNavigator: some View {
