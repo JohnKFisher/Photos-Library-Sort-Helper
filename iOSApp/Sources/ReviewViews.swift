@@ -363,7 +363,7 @@ struct ReviewWorkspaceView: View {
             HStack(spacing: 8) {
                 Label(model.reviewMode.title, systemImage: "circle.lefthalf.filled")
                 Text("·").foregroundStyle(.tertiary)
-                Text(model.currentGroup.map { "\($0.itemIDs.count) photos" } ?? "No group")
+                Text(model.currentGroup.map { "\($0.itemIDs.count) items" } ?? "No group")
                 Spacer()
                 if model.libraryChanged {
                     Button { model.scanCurrentScope() } label: {
@@ -410,40 +410,23 @@ struct ReviewWorkspaceView: View {
                 ZStack(alignment: .topTrailing) {
                     RoundedRectangle(cornerRadius: 18, style: .continuous)
                         .fill(Color(uiColor: .secondarySystemGroupedBackground))
-                    if let player = model.currentVideoPlayer {
-                        VideoPlayer(player: player)
-                            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    } else if let live = model.currentLivePhoto {
-                        LivePhotoMediaView(livePhoto: live, startsPlayback: false)
-                            .scaleEffect(imageScale)
-                            .offset(imageOffset(for: live, in: geometry.size))
-                    } else if let image = model.currentThumbnail {
-                        Image(uiImage: image)
-                            .resizable()
-                            .scaledToFit()
-                            .scaleEffect(imageScale)
-                            .offset(imageOffset(for: image, in: geometry.size))
+                    if selectedAssetIsVideo {
+                        selectedVideoPreview
                     } else {
-                        VStack(spacing: 12) {
-                            if !model.previewLoadState.failed { ProgressView() }
-                            Text(model.previewLoadState.failed ? "Preview unavailable" : "Loading from Photos…")
-                                .font(.footnote).foregroundStyle(.secondary)
-                            if model.previewDownloadProgress > 0 && model.previewDownloadProgress < 1 {
-                                ProgressView(value: model.previewDownloadProgress).frame(maxWidth: 180)
-                                Text("Waiting for iCloud · \(Int(model.previewDownloadProgress * 100))%")
-                                    .font(.caption2).foregroundStyle(.secondary)
-                            }
-                        }
+                        selectedStillPreview(in: geometry.size)
                     }
                     if let id = model.selectedAssetID {
                         ClassificationIndicator(decision: model.currentDecision(for: id), origin: model.currentOrigin(for: id), size: 24)
                             .padding(10)
                             .accessibilityLabel(model.statusDescription(for: id))
+                            .allowsHitTesting(false)
                     }
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
                 .overlay(alignment: .bottomTrailing) {
-                    if model.previewLoadState.isLoading && model.currentThumbnail != nil {
+                    if selectedAssetIsVideo {
+                        EmptyView()
+                    } else if model.previewLoadState.isLoading && model.currentThumbnail != nil {
                         HStack(spacing: 5) {
                             ProgressView().controlSize(.mini)
                             Text("Loading…").font(.caption2)
@@ -456,53 +439,13 @@ struct ReviewWorkspaceView: View {
                             .padding(10)
                     }
                 }
-                .contentShape(Rectangle())
-                .onTapGesture {
-                    if let id = model.selectedAssetID { model.openInspector(for: id) }
-                }
-                .simultaneousGesture(
-                    MagnifyGesture()
-                        .updating($isMagnifyingImage) { _, state, _ in state = true }
-                        .onChanged { value in
-                            imageScale = min(5, max(1, imageScale * value.magnification / max(lastMagnification, 0.001)))
-                            lastMagnification = value.magnification
-                        }
-                        .onEnded { _ in
-                            lastMagnification = 1
-                            if imageScale <= 1.02 {
-                                imageScale = 1
-                                imagePan = .zero
-                            }
-                        }
-                )
-                .simultaneousGesture(
-                    DragGesture(minimumDistance: 18)
-                        .updating($dragTranslation) { value, state, _ in state = value.translation }
-                        .onEnded { value in
-                            guard !isMagnifyingImage else { return }
-                            if imageScale > 1.02 {
-                                imagePan = boundedImageOffset(
-                                    CGSize(width: imagePan.width + value.translation.width, height: imagePan.height + value.translation.height),
-                                    for: model.currentThumbnail,
-                                    in: geometry.size
-                                )
-                                return
-                            }
-                            let horizontal = value.translation.width
-                            let vertical = value.translation.height
-                            guard abs(horizontal) >= 72, abs(horizontal) > abs(vertical) * 1.25 else { return }
-                            model.moveSelectedItem(by: horizontal < 0 ? 1 : -1)
-                        }
-                )
-                .accessibilityAction(named: Text("Next photo in group")) { model.moveSelectedItem(by: 1) }
-                .accessibilityAction(named: Text("Previous photo in group")) { model.moveSelectedItem(by: -1) }
                 .onChange(of: model.selectedAssetID) { _, _ in
                     imageScale = 1
                     lastMagnification = 1
                     imagePan = .zero
                 }
                 .overlay(alignment: .bottomLeading) {
-                    if let asset = model.selectedAssetID.flatMap(model.assetForID) {
+                    if !selectedAssetIsVideo, let asset = model.selectedAssetID.flatMap(model.assetForID) {
                         Text(asset.creationDate?.formatted(date: .abbreviated, time: .shortened) ?? String(asset.localIdentifier.suffix(10)))
                             .font(.caption.weight(.semibold))
                             .lineLimit(1)
@@ -573,9 +516,185 @@ struct ReviewWorkspaceView: View {
                     }
                 }
                 .background(ReviewPalette.panel, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
-                .accessibilityLabel("Group photo navigator")
+                .accessibilityLabel("Group media navigator")
             }
         }
+    }
+
+    private var selectedAssetIsVideo: Bool {
+        guard let id = model.selectedAssetID else { return false }
+        return model.assetForID(id)?.mediaType == .video
+    }
+
+    private var selectedVideoBadgeTitle: String {
+        guard let duration = selectedVideoDuration else { return "VIDEO" }
+        return "VIDEO · \(duration)"
+    }
+
+    private var selectedVideoDuration: String? {
+        guard let asset = model.selectedAssetID.flatMap(model.assetForID),
+              asset.duration.isFinite,
+              asset.duration > 0 else { return nil }
+        return formattedVideoDuration(asset.duration)
+    }
+
+    private func formattedVideoDuration(_ duration: TimeInterval) -> String {
+        guard duration.isFinite, duration > 0 else { return "Video" }
+        let totalSeconds = Int(duration.rounded(.down))
+        let hours = totalSeconds / 3_600
+        let minutes = (totalSeconds / 60) % 60
+        let seconds = totalSeconds % 60
+        if hours > 0 { return String(format: "%d:%02d:%02d", hours, minutes, seconds) }
+        return String(format: "%d:%02d", totalSeconds / 60, seconds)
+    }
+
+    private func selectedStillPreview(in size: CGSize) -> some View {
+        Group {
+            if let live = model.currentLivePhoto {
+                LivePhotoMediaView(livePhoto: live, startsPlayback: false)
+                    .scaleEffect(imageScale)
+                    .offset(imageOffset(for: live, in: size))
+            } else if let image = model.currentThumbnail {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFit()
+                    .scaleEffect(imageScale)
+                    .offset(imageOffset(for: image, in: size))
+            } else {
+                VStack(spacing: 12) {
+                    if !model.previewLoadState.failed { ProgressView() }
+                    Text(model.previewLoadState.failed ? "Preview unavailable" : "Loading from Photos…")
+                        .font(.footnote).foregroundStyle(.secondary)
+                    if model.previewDownloadProgress > 0 && model.previewDownloadProgress < 1 {
+                        ProgressView(value: model.previewDownloadProgress).frame(maxWidth: 180)
+                        Text("Waiting for iCloud · \(Int(model.previewDownloadProgress * 100))%")
+                            .font(.caption2).foregroundStyle(.secondary)
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            if let id = model.selectedAssetID { model.openInspector(for: id) }
+        }
+        .simultaneousGesture(
+            MagnifyGesture()
+                .updating($isMagnifyingImage) { _, state, _ in state = true }
+                .onChanged { value in
+                    imageScale = min(5, max(1, imageScale * value.magnification / max(lastMagnification, 0.001)))
+                    lastMagnification = value.magnification
+                }
+                .onEnded { _ in
+                    lastMagnification = 1
+                    if imageScale <= 1.02 {
+                        imageScale = 1
+                        imagePan = .zero
+                    }
+                }
+        )
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 18)
+                .updating($dragTranslation) { value, state, _ in state = value.translation }
+                .onEnded { value in
+                    guard !isMagnifyingImage else { return }
+                    if imageScale > 1.02 {
+                        imagePan = boundedImageOffset(
+                            CGSize(width: imagePan.width + value.translation.width, height: imagePan.height + value.translation.height),
+                            for: model.currentThumbnail,
+                            in: size
+                        )
+                        return
+                    }
+                    let horizontal = value.translation.width
+                    let vertical = value.translation.height
+                    guard abs(horizontal) >= 72, abs(horizontal) > abs(vertical) * 1.25 else { return }
+                    model.moveSelectedItem(by: horizontal < 0 ? 1 : -1)
+                }
+        )
+        .accessibilityAction(named: Text("Next item in group")) { model.moveSelectedItem(by: 1) }
+        .accessibilityAction(named: Text("Previous item in group")) { model.moveSelectedItem(by: -1) }
+    }
+
+    private var selectedVideoPreview: some View {
+        ZStack {
+            if let player = model.currentVideoPlayer, !model.isPreparingSelectedVideoPlayback {
+                VideoPlayer(player: player)
+                    .overlay(alignment: .topLeading) { videoBadge }
+            } else {
+                if let image = model.currentThumbnail {
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFit()
+                } else {
+                    VStack(spacing: 12) {
+                        if !model.previewLoadState.failed { ProgressView() }
+                        Text(model.previewLoadState.failed ? "Video poster unavailable" : "Loading video poster…")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
+                }
+
+                VStack(spacing: 12) {
+                    if model.isLoadingSelectedVideo {
+                        VStack(spacing: 10) {
+                            ProgressView(value: model.selectedVideoLoadProgress > 0 ? model.selectedVideoLoadProgress : nil)
+                                .frame(maxWidth: 160)
+                            Text(videoLoadingLabel)
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(.primary)
+                        }
+                        .padding(14)
+                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    } else if let message = model.selectedVideoErrorMessage {
+                        VStack(spacing: 10) {
+                            Text(message)
+                                .font(.footnote.weight(.semibold))
+                                .multilineTextAlignment(.center)
+                                .foregroundStyle(.primary)
+                            Button("Try Again") { model.playSelectedVideo() }
+                                .buttonStyle(.borderedProminent)
+                        }
+                        .padding(14)
+                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    } else {
+                        Button { model.playSelectedVideo() } label: {
+                            Label("Play video", systemImage: "play.fill")
+                                .font(.headline)
+                                .padding(.horizontal, 18)
+                                .padding(.vertical, 12)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .accessibilityLabel(selectedVideoDuration.map { "Play video, \($0)" } ?? "Play video")
+                        .accessibilityHint("Loads and plays this video from Photos.")
+                    }
+                }
+                .padding(18)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(.black.opacity(0.28))
+                .overlay(alignment: .topLeading) { videoBadge }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    private var videoBadge: some View {
+        Label(selectedVideoBadgeTitle, systemImage: "video.fill")
+            .font(.caption.weight(.bold))
+            .padding(.horizontal, 9)
+            .padding(.vertical, 6)
+            .background(.ultraThinMaterial, in: Capsule())
+            .padding(10)
+            .accessibilityHidden(true)
+            .allowsHitTesting(false)
+    }
+
+    private var videoLoadingLabel: String {
+        if model.isPreparingSelectedVideoPlayback { return "Preparing video…" }
+        if model.selectedVideoLoadProgress > 0 && model.selectedVideoLoadProgress < 1 {
+            return "Loading video · \(Int(model.selectedVideoLoadProgress * 100))%"
+        }
+        return "Loading video from Photos…"
     }
 
     private func thumbnailButton(_ id: String, dimension: CGFloat) -> some View {
@@ -601,7 +720,7 @@ struct ReviewWorkspaceView: View {
             }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Photo, \(model.statusDescription(for: id))\(model.selectedAssetID == id ? ", selected" : "")")
+        .accessibilityLabel("\(model.assetForID(id)?.mediaType == .video ? "Video" : "Photo"), \(model.statusDescription(for: id))\(model.selectedAssetID == id ? ", selected" : "")")
         .accessibilityAddTraits(model.selectedAssetID == id ? .isSelected : [])
     }
 
@@ -708,10 +827,21 @@ struct PhotoAssetThumbnail: View {
                 Image(uiImage: image).resizable().scaledToFill()
             } else {
                 Rectangle().fill(Color(uiColor: .tertiarySystemFill))
-                    .overlay { Image(systemName: "photo").foregroundStyle(.secondary) }
+                    .overlay { Image(systemName: isVideo ? "video.fill" : "photo").foregroundStyle(.secondary) }
             }
         }
         .clipped()
+        .overlay(alignment: .bottomLeading) {
+            if isVideo {
+                Label("VIDEO", systemImage: "play.fill")
+                    .font(.system(size: 8, weight: .bold))
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 4)
+                    .background(.ultraThinMaterial, in: Capsule())
+                    .padding(3)
+                    .accessibilityHidden(true)
+            }
+        }
         .overlay(alignment: .topLeading) {
             if loadState.isLoading {
                 ProgressView().controlSize(.mini).padding(4)
@@ -731,6 +861,10 @@ struct PhotoAssetThumbnail: View {
         }
         .onDisappear { loadState.cancel() }
         .accessibilityHidden(true)
+    }
+
+    private var isVideo: Bool {
+        model.assetForID(assetID)?.mediaType == .video
     }
 }
 
@@ -950,7 +1084,7 @@ struct PhotoInspectorSheet: View {
                 Spacer(minLength: 0)
             }
             .padding(14)
-            .navigationTitle("Inspect photo")
+            .navigationTitle("Inspect media")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { model.closeInspector(); dismiss() } } }
             .onDisappear { model.closeInspector() }

@@ -6,6 +6,7 @@ Internal source material for public release notes; keep entries understandable t
 
 ### Added
 - Review previews now show available images while sharper versions load from Photos or iCloud, with a small loading indicator and a retry action if an upgrade fails. Upcoming groups are prefetched within a bounded window, and obsolete requests are cancelled as you navigate.
+- iPhone and iPad video thumbnails are labeled VIDEO. The selected preview also shows the duration when available and offers inline playback.
 - 
 
 ### Changed

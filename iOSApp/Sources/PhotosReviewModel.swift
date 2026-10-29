@@ -71,6 +71,7 @@ final class PhotosReviewModel: NSObject, ObservableObject, PHPhotoLibraryChangeO
             if screen != .review {
                 previewTask?.cancel()
                 previewLoadState.cancel()
+                cancelSelectedVideoPreview()
                 prefetchTask?.cancel()
             }
         }
@@ -131,6 +132,10 @@ final class PhotosReviewModel: NSObject, ObservableObject, PHPhotoLibraryChangeO
     @Published private(set) var previewDownloadProgress = 0.0
     @Published var currentThumbnail: UIImage?
     @Published var currentVideoPlayer: AVPlayer?
+    @Published private(set) var isLoadingSelectedVideo = false
+    @Published private(set) var isPreparingSelectedVideoPlayback = false
+    @Published private(set) var selectedVideoLoadProgress = 0.0
+    @Published private(set) var selectedVideoErrorMessage: String?
     @Published var currentLivePhoto: PHLivePhoto?
     @Published var alertMessage = ""
     @Published var showAlert = false
@@ -154,6 +159,9 @@ final class PhotosReviewModel: NSObject, ObservableObject, PHPhotoLibraryChangeO
         return cache
     }()
     private var previewTask: Task<Void, Never>?
+    private var selectedVideoTask: Task<Void, Never>?
+    private var selectedVideoItemStatus: AnyCancellable?
+    private var selectedVideoRequestID = UUID()
     private var prefetchTask: Task<Void, Never>?
     private var observedScopeAssets: PHFetchResult<PHAsset>?
     private var observedDestinationAssets: [DestinationRole: PHFetchResult<PHAsset>] = [:]
@@ -802,8 +810,7 @@ final class PhotosReviewModel: NSObject, ObservableObject, PHPhotoLibraryChangeO
     private func restartSelectedPreview(preservingCurrentImage: Bool = false) {
         previewTask?.cancel()
         previewLoadState.cancel()
-        currentVideoPlayer?.pause()
-        currentVideoPlayer = nil
+        cancelSelectedVideoPreview()
         currentLivePhoto = nil
         previewDownloadProgress = 0
         guard let id = selectedAssetID else {
@@ -829,6 +836,87 @@ final class PhotosReviewModel: NSObject, ObservableObject, PHPhotoLibraryChangeO
             guard !Task.isCancelled, self.previewLoadState.finish(hasImage: image != nil, generation: generation) else { return }
             if let image { self.currentThumbnail = image }
         }
+    }
+
+    func playSelectedVideo() {
+        guard screen == .review,
+              sceneIsActive,
+              let assetID = selectedAssetID,
+              let asset = assetForID(assetID),
+              asset.mediaType == .video else { return }
+        if let currentVideoPlayer {
+            currentVideoPlayer.play()
+            return
+        }
+        guard selectedVideoTask == nil else { return }
+
+        selectedVideoErrorMessage = nil
+        selectedVideoLoadProgress = 0
+        isLoadingSelectedVideo = true
+        let requestID = UUID()
+        selectedVideoRequestID = requestID
+        selectedVideoTask = Task { [weak self] in
+            guard let self else { return }
+            let videoAsset = await PhotoKitMediaLoader.video(for: asset) { [weak self] progress in
+                Task { @MainActor [weak self] in
+                    guard let self, self.selectedVideoRequestID == requestID else { return }
+                    self.selectedVideoLoadProgress = progress
+                }
+            }
+            guard !Task.isCancelled,
+                  self.selectedVideoRequestID == requestID,
+                  self.selectedAssetID == assetID,
+                  self.screen == .review,
+                  self.sceneIsActive else { return }
+            self.selectedVideoRequestID = UUID()
+            self.selectedVideoTask = nil
+            self.selectedVideoLoadProgress = 0
+            guard let videoAsset else {
+                self.isLoadingSelectedVideo = false
+                self.selectedVideoErrorMessage = "Video couldn’t be loaded. Check the connection and try again."
+                return
+            }
+
+            let item = AVPlayerItem(asset: videoAsset)
+            let player = AVPlayer(playerItem: item)
+            player.actionAtItemEnd = .pause
+            self.isPreparingSelectedVideoPlayback = true
+            self.selectedVideoItemStatus = item.publisher(for: \.status).sink { [weak self, weak item] status in
+                guard status == .readyToPlay || status == .failed else { return }
+                Task { @MainActor [weak self, weak item] in
+                    guard let self,
+                          let item,
+                          self.currentVideoPlayer?.currentItem === item else { return }
+                    if status == .readyToPlay {
+                        self.isLoadingSelectedVideo = false
+                        self.isPreparingSelectedVideoPlayback = false
+                        self.currentVideoPlayer?.play()
+                    } else {
+                        self.currentVideoPlayer?.pause()
+                        self.currentVideoPlayer = nil
+                        self.isLoadingSelectedVideo = false
+                        self.isPreparingSelectedVideoPlayback = false
+                        self.selectedVideoItemStatus = nil
+                        self.selectedVideoErrorMessage = "This video couldn’t be played. Tap Try Again to reload it."
+                    }
+                }
+            }
+            self.currentVideoPlayer = player
+        }
+    }
+
+    private func cancelSelectedVideoPreview() {
+        selectedVideoRequestID = UUID()
+        selectedVideoTask?.cancel()
+        selectedVideoTask = nil
+        selectedVideoItemStatus?.cancel()
+        selectedVideoItemStatus = nil
+        currentVideoPlayer?.pause()
+        currentVideoPlayer = nil
+        isLoadingSelectedVideo = false
+        isPreparingSelectedVideoPlayback = false
+        selectedVideoLoadProgress = 0
+        selectedVideoErrorMessage = nil
     }
 
     func thumbnail(
@@ -1249,7 +1337,7 @@ final class PhotosReviewModel: NSObject, ObservableObject, PHPhotoLibraryChangeO
         previewTask?.cancel()
         previewLoadState.cancel()
         prefetchTask?.cancel()
-        currentVideoPlayer?.pause()
+        cancelSelectedVideoPreview()
     }
     func selectNextPending() {
         guard !pendingRows.isEmpty else { return }
