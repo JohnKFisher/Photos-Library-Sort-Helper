@@ -13,6 +13,7 @@
 		A10000000000000000000004 /* ReviewViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000004 /* ReviewViews.swift */; };
 		A10000000000000000000005 /* PhotosSortAppUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000005 /* PhotosSortAppUITests.swift */; };
 		A10000000000000000000006 /* PhotosSortCore in Frameworks */ = {isa = PBXBuildFile; productRef = C10000000000000000000001 /* PhotosSortCore */; };
+		A10000000000000000000007 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000000A /* Assets.xcassets */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -35,6 +36,7 @@
 		B10000000000000000000007 /* BuildVersion.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = BuildVersion.xcconfig; sourceTree = "<group>"; };
 		B10000000000000000000008 /* PhotosSort.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PhotosSort.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		B10000000000000000000009 /* PhotosSortAppUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PhotosSortAppUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		B1000000000000000000000A /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -70,6 +72,7 @@
 		C30000000000000000000002 /* Sources */ = {
 			isa = PBXGroup;
 			children = (
+				B1000000000000000000000A /* Assets.xcassets */,
 				B10000000000000000000001 /* PhotosSortApp.swift */,
 				B10000000000000000000002 /* PhotosReviewModel.swift */,
 				B10000000000000000000003 /* PhotoKitMediaLoader.swift */,
@@ -184,6 +187,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A10000000000000000000007 /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -247,6 +251,7 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = B10000000000000000000007 /* BuildVersion.xcconfig */;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = 5Y9T5WZ4J3;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -266,6 +271,7 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = B10000000000000000000007 /* BuildVersion.xcconfig */;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = 5Y9T5WZ4J3;
 				GENERATE_INFOPLIST_FILE = NO;
