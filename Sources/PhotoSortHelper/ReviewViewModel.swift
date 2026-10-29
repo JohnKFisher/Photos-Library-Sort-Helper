@@ -123,7 +123,10 @@ final class ReviewViewModel: NSObject, ObservableObject, PHPhotoLibraryChangeObs
     @Published var skippedPackageCount = 0
     @Published var skippedSymlinkDirectoryCount = 0
 
-    @Published var groups: [ReviewGroup] = []
+    @Published var groups: [ReviewGroup] = [] {
+        didSet { reviewPassProgress.update(groups: groups.map { (id: $0.id.uuidString, itemIDs: $0.itemIDs) }) }
+    }
+    private var reviewPassProgress = ReviewPassProgress()
     @Published var currentGroupIndex = 0
     @Published var reviewDecisionsByGroup: [UUID: ReviewGroupDecisions] = [:]
     @Published var highlightedItemByGroup: [UUID: String] = [:]
@@ -380,6 +383,12 @@ final class ReviewViewModel: NSObject, ObservableObject, PHPhotoLibraryChangeObs
         case .folder:
             return folderSelection != nil
         }
+    }
+
+    var reviewPassGroupCount: Int { reviewPassProgress.totalCount }
+
+    var reviewPassGroupNumber: Int {
+        currentGroup.flatMap { reviewPassProgress.ordinal(for: $0.id.uuidString) } ?? reviewPassGroupCount
     }
 
     var currentGroup: ReviewGroup? {
@@ -3070,6 +3079,7 @@ final class ReviewViewModel: NSObject, ObservableObject, PHPhotoLibraryChangeObs
         showDeleteConfirmation = false
         pendingScanSettings = nil
         folderCommitPlan = nil
+        reviewPassProgress = ReviewPassProgress()
         groups = []
         reviewDecisionsByGroup = [:]
         highlightedItemByGroup = [:]

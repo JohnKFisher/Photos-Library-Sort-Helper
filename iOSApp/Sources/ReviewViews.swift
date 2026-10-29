@@ -338,7 +338,7 @@ struct ReviewWorkspaceView: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("Oldest unsorted · \(min(model.currentGroupIndex + 1, max(1, model.currentGroupCount))) of \(model.currentGroupCount)")
+                    Text("Oldest unsorted · \(model.reviewPassGroupNumber) of \(model.reviewPassGroupCount)")
                         .font(.caption.weight(.bold)).textCase(.uppercase).foregroundStyle(.secondary)
                     Text(model.scopeDescription()).font(.title3.bold()).lineLimit(1)
                 }

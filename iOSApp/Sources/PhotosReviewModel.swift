@@ -130,6 +130,7 @@ final class PhotosReviewModel: NSObject, ObservableObject, PHPhotoLibraryChangeO
     @Published var comparisonSelectedAssetID: String?
     @Published var sceneIsActive = true
 
+    private var reviewPassProgress = ReviewPassProgress()
     private let store: SQLiteReviewStore?
     private var assetsByID: [String: PHAsset] = [:]
     private var resolvedAlbums: [DestinationRole: PHAssetCollection] = [:]
@@ -171,7 +172,10 @@ final class PhotosReviewModel: NSObject, ObservableObject, PHPhotoLibraryChangeO
     var isAuthorized: Bool { authorizationStatus == .authorized }
     var isLimited: Bool { authorizationStatus == .limited }
     var currentGroup: ReviewGroupSnapshot? { groups.indices.contains(currentGroupIndex) ? groups[currentGroupIndex] : nil }
-    var currentGroupCount: Int { groups.count }
+    var reviewPassGroupCount: Int { reviewPassProgress.totalCount }
+    var reviewPassGroupNumber: Int {
+        currentGroup.flatMap { reviewPassProgress.ordinal(for: $0.id) } ?? reviewPassGroupCount
+    }
     var canDisplayReviewWorkspaceWhileScanning: Bool { activeScopeID == scopeID && !groups.isEmpty }
     var hasPreviousGroup: Bool { currentGroupIndex > 0 }
     var hasNextGroup: Bool { currentGroupIndex + 1 < groups.count }
@@ -597,6 +601,8 @@ final class PhotosReviewModel: NSObject, ObservableObject, PHPhotoLibraryChangeO
             }
 
             assetsByID = Dictionary(uniqueKeysWithValues: assets.map { ($0.localIdentifier, $0) })
+            if activeScopeID != scope.id { reviewPassProgress = ReviewPassProgress() }
+            reviewPassProgress.update(groups: nextGroups.map { (id: $0.id, itemIDs: $0.itemIDs) })
             groups = nextGroups
             activeScopeID = scope.id
             let saved = try store?.position(scopeID: scope.id)

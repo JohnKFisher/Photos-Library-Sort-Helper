@@ -1365,8 +1365,9 @@ private struct ReviewGroupView: View {
         VStack(alignment: .leading, spacing: 18) {
             ReviewHUDBar(
                 reviewMode: viewModel.reviewMode,
-                groupIndex: viewModel.currentGroupIndex + 1,
+                groupIndex: viewModel.reviewPassGroupNumber,
                 groupCount: viewModel.groups.count,
+                passGroupCount: viewModel.reviewPassGroupCount,
                 reviewedCount: viewModel.reviewedGroupCount,
                 keptCount: viewModel.keepCountTotalReviewed,
                 discardCount: viewModel.discardCountTotalReviewed,
@@ -1375,7 +1376,7 @@ private struct ReviewGroupView: View {
             )
 
             VStack(alignment: .leading, spacing: 8) {
-                Text("Group \(viewModel.currentGroupIndex + 1) of \(viewModel.groups.count)")
+                Text("Group \(viewModel.reviewPassGroupNumber) of \(viewModel.reviewPassGroupCount)")
                     .font(.title2.bold())
 
                 Text(groupDateLabel)
@@ -1577,6 +1578,7 @@ private struct ReviewHUDBar: View {
     let reviewMode: ReviewMode
     let groupIndex: Int
     let groupCount: Int
+    let passGroupCount: Int
     let reviewedCount: Int
     let keptCount: Int
     let discardCount: Int
@@ -1605,7 +1607,7 @@ private struct ReviewHUDBar: View {
 
                 Spacer()
 
-                Text("Group \(groupIndex) of \(groupCount)")
+                Text("Group \(groupIndex) of \(passGroupCount)")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
                     .contentTransition(.numericText())
