@@ -31,7 +31,7 @@ enum PhotoKitMediaLoader {
                 ) { image, info in
                     if info?[PHImageCancelledKey] as? Bool == true || info?[PHImageErrorKey] != nil {
                         relay.finish(nil)
-                    } else if info?[PHImageResultIsDegradedKey] as? Bool != true {
+                    } else if deliveryMode == .fastFormat || info?[PHImageResultIsDegradedKey] as? Bool != true {
                         relay.finish(image)
                     }
                 }

@@ -14,7 +14,6 @@ struct AssetCardView: View {
     let onSelected: () -> Void
 
     @State private var image: NSImage?
-    @State private var imageRevision = 0
 
     var body: some View {
         let cardBackground = UITheme.cardBackground(for: colorScheme, isHighlighted: isHighlighted)
@@ -47,8 +46,6 @@ struct AssetCardView: View {
                             .scaledToFill()
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                             .clipped()
-                            .id(imageRevision)
-                            .transition(.opacity)
                     } else {
                         ProgressView()
                             .accessibilityLabel("Loading thumbnail")
@@ -56,7 +53,6 @@ struct AssetCardView: View {
                 }
                 .frame(height: imageHeight)
                 .clipShape(RoundedRectangle(cornerRadius: 10))
-                .animation(.easeInOut(duration: 0.20), value: imageRevision)
 
                 HStack(alignment: .top) {
                     mediaBadgeStrip
@@ -163,10 +159,8 @@ struct AssetCardView: View {
                 side: side,
                 deliveryMode: .opportunistic
             ) {
-                withAnimation(.easeInOut(duration: 0.18)) {
-                    image = quick
-                    imageRevision += 1
-                }
+                guard !Task.isCancelled else { return }
+                image = quick
             }
 
             if let highQuality = await viewModel.thumbnail(
@@ -174,10 +168,8 @@ struct AssetCardView: View {
                 side: side,
                 deliveryMode: .highQualityFormat
             ) {
-                withAnimation(.easeInOut(duration: 0.18)) {
-                    image = highQuality
-                    imageRevision += 1
-                }
+                guard !Task.isCancelled else { return }
+                image = highQuality
             }
         }
     }

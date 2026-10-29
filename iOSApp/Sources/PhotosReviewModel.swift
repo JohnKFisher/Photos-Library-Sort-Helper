@@ -100,7 +100,11 @@ final class PhotosReviewModel: NSObject, ObservableObject, PHPhotoLibraryChangeO
     }
     @Published var groups: [ReviewGroupSnapshot] = []
     @Published var currentGroupIndex = 0
-    @Published var selectedAssetID: String?
+    @Published var selectedAssetID: String? {
+        didSet {
+            if selectedAssetID != oldValue { restartSelectedPreview() }
+        }
+    }
     @Published var pendingRows: [PendingReviewItem] = []
     @Published var pendingSelection: PendingReviewItem?
     @Published var isScanning = false
@@ -112,6 +116,7 @@ final class PhotosReviewModel: NSObject, ObservableObject, PHPhotoLibraryChangeO
     @Published var iCloudProgress = 0.0
     @Published var isLoadingMedia = false
     @Published var libraryChanged = false
+    @Published var thumbnailRevision = 0
     @Published var currentThumbnail: UIImage?
     @Published var currentVideoPlayer: AVPlayer?
     @Published var currentLivePhoto: PHLivePhoto?
@@ -130,8 +135,17 @@ final class PhotosReviewModel: NSObject, ObservableObject, PHPhotoLibraryChangeO
     private var resolvedAlbums: [DestinationRole: PHAssetCollection] = [:]
     private var duplicateBindingRoles: Set<DestinationRole> = []
     private var duplicateBindingAlbumIDs: Set<String> = []
-    private var thumbnails = NSCache<NSString, UIImage>()
+    private var thumbnails: NSCache<NSString, UIImage> = {
+        let cache = NSCache<NSString, UIImage>()
+        cache.totalCostLimit = 64 * 1_024 * 1_024
+        return cache
+    }()
     private var previewTask: Task<Void, Never>?
+    private var previewGeneration = 0
+    private var observedScopeAssets: PHFetchResult<PHAsset>?
+    private var observedDestinationAssets: [DestinationRole: PHFetchResult<PHAsset>] = [:]
+    private var observedPendingAssets: PHFetchResult<PHAsset>?
+    private var observedAlbums: PHFetchResult<PHAssetCollection>?
     private var workflowTask: Task<Void, Never>?
     private var workflowGeneration = 0
     private var statusGeneration = 0
@@ -158,6 +172,7 @@ final class PhotosReviewModel: NSObject, ObservableObject, PHPhotoLibraryChangeO
     var isLimited: Bool { authorizationStatus == .limited }
     var currentGroup: ReviewGroupSnapshot? { groups.indices.contains(currentGroupIndex) ? groups[currentGroupIndex] : nil }
     var currentGroupCount: Int { groups.count }
+    var canDisplayReviewWorkspaceWhileScanning: Bool { activeScopeID == scopeID && !groups.isEmpty }
     var hasPreviousGroup: Bool { currentGroupIndex > 0 }
     var hasNextGroup: Bool { currentGroupIndex + 1 < groups.count }
     var unresolvedConflictCount: Int { pendingRows.filter { $0.status == .conflict }.count }
@@ -207,6 +222,9 @@ final class PhotosReviewModel: NSObject, ObservableObject, PHPhotoLibraryChangeO
         guard let store else { return }
         do {
             pendingRows = try store.pendingItems(libraryKey: Self.libraryKey)
+            if didRegisterObserver, authorizationStatus == .authorized {
+                observedPendingAssets = PHAsset.fetchAssets(withLocalIdentifiers: pendingRows.map(\.assetID), options: nil)
+            }
         } catch {
             presentError("Could not read the local pending queue: \(error.localizedDescription)")
         }
@@ -318,6 +336,7 @@ final class PhotosReviewModel: NSObject, ObservableObject, PHPhotoLibraryChangeO
         authorizationStatus = PHPhotoLibrary.authorizationStatus(for: .readWrite)
         guard authorizationStatus == .authorized else { return }
         let fetch = PHAssetCollection.fetchAssetCollections(with: .album, subtype: .any, options: nil)
+        observedAlbums = fetch
         var choices: [PhotoAlbumChoice] = []
         var collections: [String: PHAssetCollection] = [:]
         for index in 0..<fetch.count {
@@ -525,6 +544,7 @@ final class PhotosReviewModel: NSObject, ObservableObject, PHPhotoLibraryChangeO
             try reconcilePending(with: membership)
             let queuedIDs = try store?.queuedAssetIDs(libraryKey: Self.libraryKey) ?? []
             let source = try fetchScopeAssets(for: scope)
+            observedScopeAssets = source
             var assets: [PHAsset] = []
             var metadata: [ReviewMediaMetadata] = []
             assets.reserveCapacity(source.count)
@@ -600,7 +620,6 @@ final class PhotosReviewModel: NSObject, ObservableObject, PHPhotoLibraryChangeO
             scanStatus = groups.isEmpty ? "No unsorted photos remain in this scope." : "\(assets.count.formatted()) unsorted items · \(groups.count.formatted()) review groups"
             screen = .review
             saveCurrentPosition()
-            await loadSelectedThumbnail()
             guard isCurrentWorkflow(generation, scope: scope) else { return }
             if photoLibraryChangeGeneration == refreshGenerationAtStart { libraryChanged = false }
         } catch is CancellationError {
@@ -650,6 +669,7 @@ final class PhotosReviewModel: NSObject, ObservableObject, PHPhotoLibraryChangeO
         for role in DestinationRole.allCases {
             guard let album = resolvedAlbums[role] else { throw PhotosReviewError.albumUnavailable(role) }
             let assets = PHAsset.fetchAssets(in: album, options: nil)
+            observedDestinationAssets[role] = assets
             var ids: Set<String> = []
             for index in 0..<assets.count { ids.insert(assets.object(at: index).localIdentifier) }
             result[role] = ids
@@ -721,38 +741,71 @@ final class PhotosReviewModel: NSObject, ObservableObject, PHPhotoLibraryChangeO
     func selectItem(_ assetID: String) {
         guard currentGroup?.itemIDs.contains(assetID) == true else { return }
         selectedAssetID = assetID
-        currentThumbnail = nil
+        saveCurrentPosition()
+    }
+
+    private func thumbnailKey(_ assetID: String, size: CGSize, deliveryMode: PHImageRequestOptionsDeliveryMode) -> NSString {
+        "\(assetID)|\(Int(size.width))x\(Int(size.height))|\(deliveryMode.rawValue)" as NSString
+    }
+
+    private func restartSelectedPreview(preservingCurrentImage: Bool = false) {
+        previewTask?.cancel()
+        previewGeneration &+= 1
+        let generation = previewGeneration
+        currentVideoPlayer?.pause()
         currentVideoPlayer = nil
         currentLivePhoto = nil
-        saveCurrentPosition()
-        previewTask?.cancel()
-        previewTask = Task { await loadSelectedThumbnail() }
+        iCloudProgress = 0
+        guard let id = selectedAssetID else {
+            currentThumbnail = nil
+            return
+        }
+        let size = CGSize(width: 1_100, height: 900)
+        currentThumbnail = thumbnails.object(forKey: thumbnailKey(id, size: size, deliveryMode: .highQualityFormat))
+            ?? thumbnails.object(forKey: thumbnailKey(id, size: size, deliveryMode: .fastFormat))
+            ?? thumbnails.object(forKey: thumbnailKey(id, size: CGSize(width: 220, height: 220), deliveryMode: .highQualityFormat))
+            ?? (preservingCurrentImage ? currentThumbnail : nil)
+        guard sceneIsActive else { return }
+        previewTask = Task { [weak self] in
+            guard let self else { return }
+            if self.currentThumbnail == nil {
+                let quick = await self.thumbnail(for: id, size: size, deliveryMode: .fastFormat)
+                guard !Task.isCancelled, self.previewGeneration == generation else { return }
+                if let quick { self.currentThumbnail = quick }
+            }
+            let image = await self.thumbnail(for: id, size: size)
+            guard !Task.isCancelled, self.previewGeneration == generation else { return }
+            // Keep a usable quick preview if the high-quality request fails.
+            if let image { self.currentThumbnail = image }
+        }
     }
 
-    private func loadSelectedThumbnail() async {
-        guard let id = selectedAssetID, let asset = assetForID(id) else { return }
-        let image = await thumbnail(for: asset, size: CGSize(width: 1_100, height: 900))
-        guard !Task.isCancelled, selectedAssetID == id else { return }
-        currentThumbnail = image
-    }
-
-    func thumbnail(for assetID: String, size: CGSize = CGSize(width: 220, height: 220)) async -> UIImage? {
-        guard let asset = assetForID(assetID) else { return nil }
-        return await thumbnail(for: asset, size: size)
-    }
-
-    private func thumbnail(for asset: PHAsset, size: CGSize) async -> UIImage? {
-        let key = "\(asset.localIdentifier)|\(Int(size.width))x\(Int(size.height))" as NSString
+    func thumbnail(
+        for assetID: String,
+        size: CGSize = CGSize(width: 220, height: 220),
+        deliveryMode: PHImageRequestOptionsDeliveryMode = .highQualityFormat
+    ) async -> UIImage? {
+        guard !Task.isCancelled, let asset = assetForID(assetID) else { return nil }
+        let key = thumbnailKey(assetID, size: size, deliveryMode: deliveryMode)
         if let cached = thumbnails.object(forKey: key) { return cached }
+        let generation = previewGeneration
+        let revision = thumbnailRevision
         let image = await PhotoKitMediaLoader.image(
             for: asset,
             targetSize: size,
-            deliveryMode: .opportunistic,
+            deliveryMode: deliveryMode,
             progress: { [weak self] progress in
-                Task { @MainActor in self?.iCloudProgress = progress }
+                Task { @MainActor in
+                    guard let self, self.previewGeneration == generation, self.selectedAssetID == assetID else { return }
+                    self.iCloudProgress = progress
+                }
             }
         )
-        if let image { thumbnails.setObject(image, forKey: key) }
+        guard !Task.isCancelled, thumbnailRevision == revision else { return nil }
+        if let image {
+            let cost = image.cgImage.map { $0.bytesPerRow * $0.height } ?? 0
+            thumbnails.setObject(image, forKey: key, cost: cost)
+        }
         return image
     }
 
@@ -761,12 +814,7 @@ final class PhotosReviewModel: NSObject, ObservableObject, PHPhotoLibraryChangeO
         guard groups.indices.contains(target) else { return }
         currentGroupIndex = target
         selectedAssetID = currentGroup?.itemIDs.first
-        currentThumbnail = nil
-        currentVideoPlayer = nil
-        currentLivePhoto = nil
         saveCurrentPosition()
-        previewTask?.cancel()
-        previewTask = Task { await loadSelectedThumbnail() }
     }
 
     func skipCurrentGroup() {
@@ -813,9 +861,6 @@ final class PhotosReviewModel: NSObject, ObservableObject, PHPhotoLibraryChangeO
             currentGroupIndex = nextIndex
             if groups.indices.contains(nextIndex) {
                 selectedAssetID = groups[nextIndex].itemIDs.first
-                currentThumbnail = nil
-                previewTask?.cancel()
-                previewTask = Task { await loadSelectedThumbnail() }
             } else {
                 selectedAssetID = nil
                 currentThumbnail = nil
@@ -875,13 +920,11 @@ final class PhotosReviewModel: NSObject, ObservableObject, PHPhotoLibraryChangeO
         if assetForID(assetID) != nil {
             selectedAssetID = assetID
             showInspector = true
-            previewTask?.cancel()
         }
     }
 
     func closeInspector() {
         showInspector = false
-        previewTask?.cancel()
         currentVideoPlayer?.pause()
     }
 
@@ -1121,6 +1164,7 @@ final class PhotosReviewModel: NSObject, ObservableObject, PHPhotoLibraryChangeO
         sceneIsActive = true
         authorizationStatus = PHPhotoLibrary.authorizationStatus(for: .readWrite)
         if authorizationStatus == .authorized, screen != .home {
+            if screen == .review { restartSelectedPreview(preservingCurrentImage: true) }
             schedulePhotosRefresh()
         } else if authorizationStatus != .authorized {
             libraryChanged = false
@@ -1157,7 +1201,82 @@ final class PhotosReviewModel: NSObject, ObservableObject, PHPhotoLibraryChangeO
     }
 
     nonisolated func photoLibraryDidChange(_ changeInstance: PHChange) {
-        Task { @MainActor [weak self] in self?.schedulePhotosRefresh() }
+        Task { @MainActor [weak self] in self?.handlePhotosChange(changeInstance) }
+    }
+
+    private func handlePhotosChange(_ change: PHChange) {
+        // A media download or edit can notify observers without changing review
+        // membership. Advance observations even when no regrouping is needed.
+        guard screen == .review, let scopeAssets = observedScopeAssets,
+              let albumFetch = observedAlbums,
+              observedDestinationAssets.count == DestinationRole.allCases.count else {
+            schedulePhotosRefresh()
+            return
+        }
+        if let id = selectedAssetID, let asset = assetsByID[id],
+           let details = change.changeDetails(for: asset) {
+            assetsByID[id] = details.objectAfterChanges
+        }
+        var needsRefresh = false
+        if let details = change.changeDetails(for: albumFetch) {
+            observedAlbums = details.fetchResultAfterChanges
+            needsRefresh = Self.membershipChanged(details)
+            if !needsRefresh, let indexes = details.changedIndexes {
+                needsRefresh = indexes.contains { index in
+                    details.fetchResultBeforeChanges.object(at: index).localizedTitle
+                        != details.fetchResultAfterChanges.object(at: index).localizedTitle
+                }
+            }
+        }
+        if let details = change.changeDetails(for: scopeAssets) {
+            observedScopeAssets = details.fetchResultAfterChanges
+            if Self.membershipChanged(details) {
+                needsRefresh = true
+                invalidateThumbnails()
+                restartSelectedPreview(preservingCurrentImage: true)
+            } else if let indexes = details.changedIndexes {
+                var contentChanged = false
+                for index in indexes {
+                    let before = details.fetchResultBeforeChanges.object(at: index)
+                    let after = details.fetchResultAfterChanges.object(at: index)
+                    if (before.creationDate ?? before.modificationDate) != (after.creationDate ?? after.modificationDate)
+                        || before.mediaType != after.mediaType
+                        || before.mediaSubtypes.contains(.photoLive) != after.mediaSubtypes.contains(.photoLive) {
+                        needsRefresh = true
+                    }
+                    assetsByID[after.localIdentifier] = after
+                    if change.changeDetails(for: before)?.assetContentChanged == true {
+                        contentChanged = true
+                    }
+                }
+                if contentChanged {
+                    invalidateThumbnails()
+                    restartSelectedPreview(preservingCurrentImage: true)
+                }
+            }
+        }
+        for (role, fetch) in observedDestinationAssets {
+            if let details = change.changeDetails(for: fetch) {
+                observedDestinationAssets[role] = details.fetchResultAfterChanges
+                if Self.membershipChanged(details) { needsRefresh = true }
+            }
+        }
+        if let fetch = observedPendingAssets, let details = change.changeDetails(for: fetch) {
+            observedPendingAssets = details.fetchResultAfterChanges
+            if Self.membershipChanged(details) { needsRefresh = true }
+        }
+        if needsRefresh { schedulePhotosRefresh() }
+    }
+
+    private func invalidateThumbnails() {
+        thumbnailRevision &+= 1
+        thumbnails.removeAllObjects()
+    }
+
+    private static func membershipChanged<T>(_ details: PHFetchResultChangeDetails<T>) -> Bool {
+        !details.hasIncrementalChanges || details.hasMoves
+            || !(details.insertedIndexes?.isEmpty ?? true)
+            || !(details.removedIndexes?.isEmpty ?? true)
     }
 
     private func schedulePhotosRefresh() {

@@ -1239,7 +1239,6 @@ private struct ReviewGroupView: View {
             await loadPreview(for: previewRequest)
         }
         .onChange(of: group.id) { _, _ in
-            resetPreviewState()
             viewModel.ensureHighlightedAsset(in: group)
             viewModel.markGroupReviewed(group)
         }
@@ -1744,8 +1743,6 @@ private struct HoverZoomPanel: View {
                         .scaledToFit()
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .padding(10)
-                        .id(ObjectIdentifier(image))
-                        .transition(.opacity)
                         .overlay(alignment: .bottomLeading) {
                             if let videoPreviewErrorMessage, isVideo {
                                 Text(videoPreviewErrorMessage)

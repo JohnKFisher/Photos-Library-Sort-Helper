@@ -281,25 +281,35 @@ struct ReviewWorkspaceView: View {
     var body: some View {
         VStack(spacing: 0) {
             reviewHeader
-            if model.isScanning {
+            if model.isScanning && model.canDisplayReviewWorkspaceWhileScanning {
+                ProgressView(value: model.scanProgress).padding(.horizontal)
+                HStack {
+                    Text(model.scanStatus).font(.footnote).foregroundStyle(.secondary)
+                    Button("Cancel preparation") { model.cancelScan() }
+                }.padding(8)
+            }
+            if model.isScanning && !model.canDisplayReviewWorkspaceWhileScanning {
                 ProgressView(value: model.scanProgress).padding(.horizontal)
                 Text(model.scanStatus).font(.footnote).foregroundStyle(.secondary).padding(.vertical, 8)
                 Button("Cancel preparation") { model.cancelScan() }.padding(.bottom, 12)
             } else if model.groups.isEmpty {
                 emptyScope
             } else if model.currentGroup == nil {
-                completedScope
+                completedScope.disabled(model.isScanning)
             } else {
-                if model.isComparing {
-                    comparisonSelectionBar
+                VStack(spacing: 0) {
+                    if model.isComparing {
+                        comparisonSelectionBar
+                    }
+                    if sizeClass == .regular {
+                        regularWorkspace
+                    } else {
+                        compactWorkspace
+                    }
+                    decisionControls
+                    groupControls
                 }
-                if sizeClass == .regular {
-                    regularWorkspace
-                } else {
-                    compactWorkspace
-                }
-                decisionControls
-                groupControls
+                .disabled(model.isScanning)
             }
         }
         .background(Color(uiColor: .systemGroupedBackground))
@@ -339,7 +349,7 @@ struct ReviewWorkspaceView: View {
                     }
                     Button("Change review scope") { model.returnHome() }
                     Button("Rescan scope") { model.scanCurrentScope() }
-                        .disabled(model.isCommitting || model.isRecheckingPhotos)
+                        .disabled(model.isScanning || model.isCommitting || model.isRecheckingPhotos)
                 } label: {
                     Image(systemName: "slider.horizontal.3").font(.headline).frame(width: 44, height: 44)
                 }
@@ -354,7 +364,7 @@ struct ReviewWorkspaceView: View {
                     Button { model.scanCurrentScope() } label: {
                         Label("Refresh", systemImage: "arrow.clockwise").font(.caption.weight(.semibold))
                     }
-                    .disabled(model.isCommitting || model.isRecheckingPhotos)
+                    .disabled(model.isScanning || model.isCommitting || model.isRecheckingPhotos)
                 }
             }
             .font(.caption)
@@ -574,7 +584,7 @@ struct ReviewWorkspaceView: View {
             Button("Change scope") { model.returnHome() }.buttonStyle(.borderedProminent)
             Button("Refresh") { model.scanCurrentScope() }
                 .buttonStyle(.bordered)
-                .disabled(model.isCommitting || model.isRecheckingPhotos)
+                .disabled(model.isScanning || model.isCommitting || model.isRecheckingPhotos)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -607,7 +617,11 @@ struct PhotoAssetThumbnail: View {
             }
         }
         .clipped()
-        .task(id: assetID) { image = await model.thumbnail(for: assetID) }
+        .task(id: "\(assetID)|\(model.thumbnailRevision)") {
+            let loaded = await model.thumbnail(for: assetID)
+            guard !Task.isCancelled else { return }
+            image = loaded
+        }
         .accessibilityHidden(true)
     }
 }
