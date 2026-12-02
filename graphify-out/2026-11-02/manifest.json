@@ -1,0 +1,546 @@
+{
+  "Package.swift": {
+    "mtime": 1793281237.0,
+    "seen": 1793637600.012398,
+    "ast_hash": "a6fd222601929f5d90816e3d2d2362c1",
+    "semantic_hash": "a6fd222601929f5d90816e3d2d2362c1"
+  },
+  "Sources/PhotoSortHelper/AboutView.swift": {
+    "mtime": 1783140998.0,
+    "seen": 1793636550.473366,
+    "ast_hash": "bf85b30988dc9d26dcaf2c07ced914d3",
+    "semantic_hash": "bf85b30988dc9d26dcaf2c07ced914d3"
+  },
+  "Sources/PhotoSortHelper/AppCommands.swift": {
+    "mtime": 1787279688.0,
+    "seen": 1793637600.012502,
+    "ast_hash": "04a3c77815f7c3ec123f78a3a0f179b0",
+    "semantic_hash": "04a3c77815f7c3ec123f78a3a0f179b0"
+  },
+  "Sources/PhotoSortHelper/AppMetadata.swift": {
+    "mtime": 1783140997.0,
+    "seen": 1793636550.4733691,
+    "ast_hash": "d95121c882f56a77426b6fd34921c7be",
+    "semantic_hash": "d95121c882f56a77426b6fd34921c7be"
+  },
+  "Sources/PhotoSortHelper/AppPaths.swift": {
+    "mtime": 1793284632.0,
+    "seen": 1793637600.012578,
+    "ast_hash": "d7c417201e112a67eb59b740f35761b0",
+    "semantic_hash": "d7c417201e112a67eb59b740f35761b0"
+  },
+  "Sources/PhotoSortHelper/AssetCardView.swift": {
+    "mtime": 1793296971.2846408,
+    "seen": 1793637600.012605,
+    "ast_hash": "d9e0e0a4a90d85673a8570b8a28956f9",
+    "semantic_hash": "d9e0e0a4a90d85673a8570b8a28956f9"
+  },
+  "Sources/PhotoSortHelper/Assets.xcassets/AppIcon.appiconset/Contents.json": {
+    "mtime": 1776110947.0,
+    "seen": 1793636550.4733708,
+    "ast_hash": "cb25d8883ad1378004ad7385c2ca267d",
+    "semantic_hash": "cb25d8883ad1378004ad7385c2ca267d",
+    "ast_empty": true
+  },
+  "Sources/PhotoSortHelper/Assets.xcassets/Contents.json": {
+    "mtime": 1776110947.0,
+    "seen": 1793636550.473372,
+    "ast_hash": "9deb2ada1cc834bbebf8bbad9c8978a1",
+    "semantic_hash": "9deb2ada1cc834bbebf8bbad9c8978a1",
+    "ast_empty": true
+  },
+  "Sources/PhotoSortHelper/FolderCommitService.swift": {
+    "mtime": 1793289682.0,
+    "seen": 1793637600.012747,
+    "ast_hash": "362e9ed7372d289b1017f87bf7cf9447",
+    "semantic_hash": "362e9ed7372d289b1017f87bf7cf9447"
+  },
+  "Sources/PhotoSortHelper/FolderLibraryService.swift": {
+    "mtime": 1793291061.0,
+    "seen": 1793637600.012774,
+    "ast_hash": "497dd37c7c563e0d635aaa5051e14d5e",
+    "semantic_hash": "497dd37c7c563e0d635aaa5051e14d5e"
+  },
+  "Sources/PhotoSortHelper/MainWindowScene.swift": {
+    "mtime": 1777766217.0,
+    "seen": 1793636550.473375,
+    "ast_hash": "11b7b5a58bf738856a71b79a16bb47b4",
+    "semantic_hash": "11b7b5a58bf738856a71b79a16bb47b4"
+  },
+  "Sources/PhotoSortHelper/Models.swift": {
+    "mtime": 1793289482.0,
+    "seen": 1793637600.012853,
+    "ast_hash": "76237334554d256040cf24405d84cce1",
+    "semantic_hash": "76237334554d256040cf24405d84cce1"
+  },
+  "Sources/PhotoSortHelper/PhotoAuthorizationSupport.swift": {
+    "mtime": 1776127792.0,
+    "seen": 1793636550.473376,
+    "ast_hash": "143a60588557faa252a4137842dc7feb",
+    "semantic_hash": "143a60588557faa252a4137842dc7feb"
+  },
+  "Sources/PhotoSortHelper/PhotoLibraryService.swift": {
+    "mtime": 1793296825.4822242,
+    "seen": 1793637600.012973,
+    "ast_hash": "8e295efbe905b470c5a66b442bf5db48",
+    "semantic_hash": "8e295efbe905b470c5a66b442bf5db48"
+  },
+  "Sources/PhotoSortHelper/PhotoSortHelperApp.swift": {
+    "mtime": 1777766220.0,
+    "seen": 1793636550.4733791,
+    "ast_hash": "6ff7bee320d094b5541a99b4ecbe95d0",
+    "semantic_hash": "6ff7bee320d094b5541a99b4ecbe95d0"
+  },
+  "Sources/PhotoSortHelper/PreferencesView.swift": {
+    "mtime": 1787279680.0,
+    "seen": 1793637600.013055,
+    "ast_hash": "bcdf81e22e4418b87a30965c278c4eca",
+    "semantic_hash": "bcdf81e22e4418b87a30965c278c4eca"
+  },
+  "Sources/PhotoSortHelper/ReleaseVersioning.swift": {
+    "mtime": 1776128304.0,
+    "seen": 1793636550.47338,
+    "ast_hash": "9f55e8bfd17cebc751b1aa0df7e3c111",
+    "semantic_hash": "9f55e8bfd17cebc751b1aa0df7e3c111"
+  },
+  "Sources/PhotoSortHelper/ReviewKeyboardAction.swift": {
+    "mtime": 1776184320.0,
+    "seen": 1793636550.473381,
+    "ast_hash": "e8961cfb62e539a6d03c96a1a35cb844",
+    "semantic_hash": "e8961cfb62e539a6d03c96a1a35cb844"
+  },
+  "Sources/PhotoSortHelper/ReviewViewModel.swift": {
+    "mtime": 1793297261.2556503,
+    "seen": 1793637600.013224,
+    "ast_hash": "5ac2e20a1fb2609983155b8bd0b420b3",
+    "semantic_hash": "5ac2e20a1fb2609983155b8bd0b420b3"
+  },
+  "Sources/PhotoSortHelper/RootView.swift": {
+    "mtime": 1793297261.2567055,
+    "seen": 1793637600.013252,
+    "ast_hash": "192da685011f6c7f05972d688d2b908f",
+    "semantic_hash": "192da685011f6c7f05972d688d2b908f"
+  },
+  "Sources/PhotoSortHelper/ScanPreferencesStore.swift": {
+    "mtime": 1793284795.0,
+    "seen": 1793637600.0133069,
+    "ast_hash": "aa6a824e8320aae4265c6dba371546cb",
+    "semantic_hash": "aa6a824e8320aae4265c6dba371546cb"
+  },
+  "Sources/PhotoSortHelper/SimilarityScanner.swift": {
+    "mtime": 1793288710.0,
+    "seen": 1793637600.013332,
+    "ast_hash": "7888ff4ad95fc8eaf718198afe96c445",
+    "semantic_hash": "7888ff4ad95fc8eaf718198afe96c445"
+  },
+  "Sources/PhotoSortHelper/StoredReviewSession.swift": {
+    "mtime": 1776171618.0,
+    "seen": 1793636550.473386,
+    "ast_hash": "da4572fa03416bd0b49b11ff9331eb81",
+    "semantic_hash": "da4572fa03416bd0b49b11ff9331eb81"
+  },
+  "Sources/PhotoSortHelper/UITheme.swift": {
+    "mtime": 1776127924.0,
+    "seen": 1793636550.473386,
+    "ast_hash": "c292621704cff19e31eb766687b04fbb",
+    "semantic_hash": "c292621704cff19e31eb766687b04fbb"
+  },
+  "Tests/PhotosLibrarySortHelperTests/AlignmentTests.swift": {
+    "mtime": 1793292194.0,
+    "seen": 1793637600.0136058,
+    "ast_hash": "6fcfdc5811ef1e893f4c54e6ed5b2711",
+    "semantic_hash": "6fcfdc5811ef1e893f4c54e6ed5b2711"
+  },
+  "Tests/PhotosLibrarySortHelperTests/ReviewKeyboardActionTests.swift": {
+    "mtime": 1776184295.0,
+    "seen": 1793636550.473393,
+    "ast_hash": "df8538337327eb983784dff47d5754db",
+    "semantic_hash": "df8538337327eb983784dff47d5754db"
+  },
+  "scripts/build_app.sh": {
+    "mtime": 1793277296.0,
+    "seen": 1793637600.0139709,
+    "ast_hash": "d22c8fed7d8afb59c8773e33b3c23c5e",
+    "semantic_hash": "d22c8fed7d8afb59c8773e33b3c23c5e"
+  },
+  "scripts/bump_release_version.sh": {
+    "mtime": 1793277296.0,
+    "seen": 1793637600.014049,
+    "ast_hash": "0537e0d900c70aec2a8e5de34760f770",
+    "semantic_hash": "0537e0d900c70aec2a8e5de34760f770"
+  },
+  "scripts/notarize_dmg.sh": {
+    "mtime": 1783140331.0,
+    "seen": 1793636550.4734058,
+    "ast_hash": "dac221fd09957e5584228b465e09fafd",
+    "semantic_hash": "dac221fd09957e5584228b465e09fafd"
+  },
+  ".github/workflows/build.yml": {
+    "mtime": 1793277296.0,
+    "seen": 1793637600.012301,
+    "ast_hash": "1019cb88824e55595df09d0b6ea8d61d",
+    "semantic_hash": "1019cb88824e55595df09d0b6ea8d61d"
+  },
+  ".github/workflows/release.yml": {
+    "mtime": 1793277296.0,
+    "seen": 1793637600.012363,
+    "ast_hash": "d807275539703279690e646e81b1d4d7",
+    "semantic_hash": "d807275539703279690e646e81b1d4d7"
+  },
+  "AGENTS.md": {
+    "mtime": 1788324263.0,
+    "seen": 1793636550.4734101,
+    "ast_hash": "ae475cd97fbaf675646c543e876dff8e",
+    "semantic_hash": ""
+  },
+  "CLAUDE.md": {
+    "mtime": 1788320843.0,
+    "seen": 1793636550.473411,
+    "ast_hash": "b788e5e77dc162012494a204e032fbcb",
+    "semantic_hash": ""
+  },
+  "CONTRIBUTING.md": {
+    "mtime": 1776110947.0,
+    "seen": 1793636550.473411,
+    "ast_hash": "964264a94e6325787048e394b8b916f8",
+    "semantic_hash": "964264a94e6325787048e394b8b916f8"
+  },
+  "README.md": {
+    "mtime": 1793280758.0,
+    "seen": 1793636550.473412,
+    "ast_hash": "09914e2bb9ec9e1d8cf3272804ad31eb",
+    "semantic_hash": ""
+  },
+  "docs/DECISIONS.md": {
+    "mtime": 1793300038.7659276,
+    "seen": 1793636550.4734132,
+    "ast_hash": "a36a370bc391a83c1fe65748fb0d0363",
+    "semantic_hash": ""
+  },
+  "docs/WHERE_WE_STAND.md": {
+    "mtime": 1793300038.8224976,
+    "seen": 1793636550.4734132,
+    "ast_hash": "12d9e18fb86794d4f8b6aebc28666807",
+    "semantic_hash": ""
+  },
+  "Sources/PhotoSortHelper/Assets.xcassets/AppIcon.appiconset/icon_128x128.png": {
+    "mtime": 1793302283.4486697,
+    "seen": 1793636550.4734201,
+    "ast_hash": "551014478b814998e86ecfef02df75d3",
+    "semantic_hash": ""
+  },
+  "Sources/PhotoSortHelper/Assets.xcassets/AppIcon.appiconset/icon_128x128@2x.png": {
+    "mtime": 1793302283.552043,
+    "seen": 1793636550.473421,
+    "ast_hash": "90f14b96a9fb394588728244cf97685a",
+    "semantic_hash": ""
+  },
+  "Sources/PhotoSortHelper/Assets.xcassets/AppIcon.appiconset/icon_16x16.png": {
+    "mtime": 1793302283.0169992,
+    "seen": 1793636550.473422,
+    "ast_hash": "0c3b84d22e1a765d7fcc848f27ddd147",
+    "semantic_hash": ""
+  },
+  "Sources/PhotoSortHelper/Assets.xcassets/AppIcon.appiconset/icon_16x16@2x.png": {
+    "mtime": 1793302283.1289275,
+    "seen": 1793636550.473422,
+    "ast_hash": "ed6697b59d36aabd509d911087c666b2",
+    "semantic_hash": ""
+  },
+  "Sources/PhotoSortHelper/Assets.xcassets/AppIcon.appiconset/icon_256x256.png": {
+    "mtime": 1793302283.6531096,
+    "seen": 1793636550.473423,
+    "ast_hash": "90f14b96a9fb394588728244cf97685a",
+    "semantic_hash": ""
+  },
+  "Sources/PhotoSortHelper/Assets.xcassets/AppIcon.appiconset/icon_256x256@2x.png": {
+    "mtime": 1793302283.7681007,
+    "seen": 1793636550.473424,
+    "ast_hash": "9d40620c8f7496553ab620ff4adac97b",
+    "semantic_hash": ""
+  },
+  "Sources/PhotoSortHelper/Assets.xcassets/AppIcon.appiconset/icon_32x32.png": {
+    "mtime": 1793302283.2325504,
+    "seen": 1793636550.473424,
+    "ast_hash": "ed6697b59d36aabd509d911087c666b2",
+    "semantic_hash": ""
+  },
+  "Sources/PhotoSortHelper/Assets.xcassets/AppIcon.appiconset/icon_32x32@2x.png": {
+    "mtime": 1793302283.342477,
+    "seen": 1793636550.473425,
+    "ast_hash": "d3d1cbff026df9b002040b277da95984",
+    "semantic_hash": ""
+  },
+  "Sources/PhotoSortHelper/Assets.xcassets/AppIcon.appiconset/icon_512x512.png": {
+    "mtime": 1793302283.8870041,
+    "seen": 1793636550.4734259,
+    "ast_hash": "9d40620c8f7496553ab620ff4adac97b",
+    "semantic_hash": ""
+  },
+  "Sources/PhotoSortHelper/Assets.xcassets/AppIcon.appiconset/icon_512x512@2x.png": {
+    "mtime": 1793302283.9717748,
+    "seen": 1793636550.4734259,
+    "ast_hash": "95deebfff7f28496b356ae8a047b6818",
+    "semantic_hash": ""
+  },
+  "Sources/CSQLite/shim.h": {
+    "mtime": 1793277086.0,
+    "seen": 1793637600.0124218,
+    "ast_hash": "c507700ba38e83870ef2c46f0dad69d5",
+    "semantic_hash": "c507700ba38e83870ef2c46f0dad69d5"
+  },
+  "Sources/PhotoSortHelper/BundleIdentifierDataMigration.swift": {
+    "mtime": 1793284994.0,
+    "seen": 1793637600.012718,
+    "ast_hash": "b1b6931169b2f5b4cef0d161ed20ca25",
+    "semantic_hash": "b1b6931169b2f5b4cef0d161ed20ca25"
+  },
+  "Sources/PhotoSortHelper/PhotoInspectionWorkspace.swift": {
+    "mtime": 1793290737.0,
+    "seen": 1793637600.01294,
+    "ast_hash": "952ac100e6b71fff44bb5b03d8854157",
+    "semantic_hash": "952ac100e6b71fff44bb5b03d8854157"
+  },
+  "Sources/PhotoSortHelper/ReviewSessionFileStore.swift": {
+    "mtime": 1793283296.0,
+    "seen": 1793637600.013185,
+    "ast_hash": "12488dc90a22072270386bd08a2eccd3",
+    "semantic_hash": "12488dc90a22072270386bd08a2eccd3"
+  },
+  "Sources/PhotoSortHelper/ScanBatching.swift": {
+    "mtime": 1793288710.0,
+    "seen": 1793637600.013281,
+    "ast_hash": "d54cbf5ed8e9183afc20dacfc6d095db",
+    "semantic_hash": "d54cbf5ed8e9183afc20dacfc6d095db"
+  },
+  "Sources/PhotosSortCore/PhotoDateRange.swift": {
+    "mtime": 1793288617.0,
+    "seen": 1793637600.013459,
+    "ast_hash": "07b13969fb0d814b9946cfc572b3102c",
+    "semantic_hash": "07b13969fb0d814b9946cfc572b3102c"
+  },
+  "Sources/PhotosSortCore/PreviewLoading.swift": {
+    "mtime": 1793297261.252583,
+    "seen": 1793637600.013494,
+    "ast_hash": "71ffa88d56bea3bdb4b0da0ceabaf0cd",
+    "semantic_hash": "71ffa88d56bea3bdb4b0da0ceabaf0cd"
+  },
+  "Sources/PhotosSortCore/ReviewDomain.swift": {
+    "mtime": 1793282711.0,
+    "seen": 1793637600.0135229,
+    "ast_hash": "bb131caebc43b77881a1983b79985515",
+    "semantic_hash": "bb131caebc43b77881a1983b79985515"
+  },
+  "Sources/PhotosSortCore/ReviewPassProgress.swift": {
+    "mtime": 1793296366.9058423,
+    "seen": 1793637600.0135522,
+    "ast_hash": "cb0592ae063c607e853f11baf50bed47",
+    "semantic_hash": "cb0592ae063c607e853f11baf50bed47"
+  },
+  "Sources/PhotosSortCore/SQLiteReviewStore.swift": {
+    "mtime": 1793289700.0,
+    "seen": 1793637600.013581,
+    "ast_hash": "5f6c3ecaabe89ba1b8e9b0e0c435a7ca",
+    "semantic_hash": "5f6c3ecaabe89ba1b8e9b0e0c435a7ca"
+  },
+  "Tests/PhotosLibrarySortHelperTests/BundleIdentifierDataMigrationTests.swift": {
+    "mtime": 1793285480.0,
+    "seen": 1793637600.013633,
+    "ast_hash": "a5550135ab666898e4ea361ba4473966",
+    "semantic_hash": "a5550135ab666898e4ea361ba4473966"
+  },
+  "Tests/PhotosLibrarySortHelperTests/PhotosSortCoreTests.swift": {
+    "mtime": 1793289714.0,
+    "seen": 1793637600.01366,
+    "ast_hash": "20a2f12f1b028b195eef45cc4867d817",
+    "semantic_hash": "20a2f12f1b028b195eef45cc4867d817"
+  },
+  "Tests/PhotosLibrarySortHelperTests/PreviewLoadingTests.swift": {
+    "mtime": 1793297261.2533429,
+    "seen": 1793637600.013686,
+    "ast_hash": "95a56baed3805d68aba0240a370f02db",
+    "semantic_hash": "95a56baed3805d68aba0240a370f02db"
+  },
+  "Tests/PhotosLibrarySortHelperTests/ReviewPassProgressTests.swift": {
+    "mtime": 1793296429.275172,
+    "seen": 1793637600.013775,
+    "ast_hash": "8cbef8a76013eb2124e0cefafbe0de1c",
+    "semantic_hash": "8cbef8a76013eb2124e0cefafbe0de1c"
+  },
+  "Tests/PhotosLibrarySortHelperTests/ScanBatchingTests.swift": {
+    "mtime": 1793289516.0,
+    "seen": 1793637600.013804,
+    "ast_hash": "6b9d7b82adeb055aa8bba86087431ef5",
+    "semantic_hash": "6b9d7b82adeb055aa8bba86087431ef5"
+  },
+  "iOSApp/Sources/Assets.xcassets/AppIcon.appiconset/Contents.json": {
+    "mtime": 1793302308.4966178,
+    "seen": 1793637600.01383,
+    "ast_hash": "67425efba4ad62a4368a0fc76becea74",
+    "semantic_hash": "67425efba4ad62a4368a0fc76becea74",
+    "ast_empty": true
+  },
+  "iOSApp/Sources/Assets.xcassets/Contents.json": {
+    "mtime": 1793302308.4493747,
+    "seen": 1793637600.013831,
+    "ast_hash": "9deb2ada1cc834bbebf8bbad9c8978a1",
+    "semantic_hash": "9deb2ada1cc834bbebf8bbad9c8978a1",
+    "ast_empty": true
+  },
+  "iOSApp/Sources/PhotoKitMediaLoader.swift": {
+    "mtime": 1793322837.0,
+    "seen": 1793637600.0138319,
+    "ast_hash": "67ca5d376c35df0acebe907216b9d4e3",
+    "semantic_hash": "67ca5d376c35df0acebe907216b9d4e3"
+  },
+  "iOSApp/Sources/PhotosReviewModel.swift": {
+    "mtime": 1793574870.8801527,
+    "seen": 1793637600.013859,
+    "ast_hash": "a7723fe285370cae233ee36f34f4444c",
+    "semantic_hash": "a7723fe285370cae233ee36f34f4444c"
+  },
+  "iOSApp/Sources/PhotosSortApp.swift": {
+    "mtime": 1793282366.0,
+    "seen": 1793637600.013889,
+    "ast_hash": "69628169ff1923bcb4366af3fb5e9c9e",
+    "semantic_hash": "69628169ff1923bcb4366af3fb5e9c9e"
+  },
+  "iOSApp/Sources/ReviewViews.swift": {
+    "mtime": 1793574877.2417657,
+    "seen": 1793637600.013914,
+    "ast_hash": "6faf9686f3032ec469acc5b7c26ead0a",
+    "semantic_hash": "6faf9686f3032ec469acc5b7c26ead0a"
+  },
+  "iOSApp/Tests/PhotosSortAppUITests.swift": {
+    "mtime": 1793280159.0,
+    "seen": 1793637600.0139399,
+    "ast_hash": "546c013c1cd704e11ac6d2525e8a60d7",
+    "semantic_hash": "546c013c1cd704e11ac6d2525e8a60d7"
+  },
+  "scripts/build_ios.sh": {
+    "mtime": 1793279734.0,
+    "seen": 1793637600.013998,
+    "ast_hash": "57efc8d4748723cec031e16f1e383ea8",
+    "semantic_hash": "57efc8d4748723cec031e16f1e383ea8"
+  },
+  "scripts/bump_build_number.sh": {
+    "mtime": 1793277284.0,
+    "seen": 1793637600.014027,
+    "ast_hash": "247ff069901f2634f449034e4b54e008",
+    "semantic_hash": "247ff069901f2634f449034e4b54e008"
+  },
+  "scripts/prepare_version_metadata.sh": {
+    "mtime": 1793277284.0,
+    "seen": 1793637600.014116,
+    "ast_hash": "62cad2db2bfe1b4e24aafe4e8a32b9b5",
+    "semantic_hash": "62cad2db2bfe1b4e24aafe4e8a32b9b5"
+  },
+  "scripts/run_swift_tests.sh": {
+    "mtime": 1793277284.0,
+    "seen": 1793637600.014139,
+    "ast_hash": "4be01f64c15dfc45231ab2ec00904fac",
+    "semantic_hash": "4be01f64c15dfc45231ab2ec00904fac"
+  },
+  "docs/WORKING_CHANGELOG.md": {
+    "mtime": 1793302334.2139063,
+    "seen": 1793636550.473414,
+    "ast_hash": "c99406f52de4f2972e46c5e18aa04b44",
+    "semantic_hash": ""
+  },
+  "docs/planning/multiplatform-phase-1/CURRENT_IMPLEMENTATION_AUDIT.md": {
+    "mtime": 1793253852.0,
+    "seen": 1793636550.473415,
+    "ast_hash": "e385344aadee208a7183b1d97e562541",
+    "semantic_hash": ""
+  },
+  "docs/planning/multiplatform-phase-1/DESIGN_COMPARISON.md": {
+    "mtime": 1793283451.0,
+    "seen": 1793636550.473415,
+    "ast_hash": "70fcf599d9c6a48c99aa77896abc5295",
+    "semantic_hash": ""
+  },
+  "docs/planning/multiplatform-phase-1/FEASIBILITY_AND_ARCHITECTURE.md": {
+    "mtime": 1793284785.0,
+    "seen": 1793636550.4734159,
+    "ast_hash": "fdab4a195810a4d45df1a59b143f7df2",
+    "semantic_hash": ""
+  },
+  "docs/planning/multiplatform-phase-1/PHASE2_ROADMAP.md": {
+    "mtime": 1793283380.0,
+    "seen": 1793636550.4734159,
+    "ast_hash": "c190549211cc057cfb2805ce08543c2a",
+    "semantic_hash": ""
+  },
+  "docs/planning/multiplatform-phase-1/README.md": {
+    "mtime": 1793281755.0,
+    "seen": 1793636550.473417,
+    "ast_hash": "91ef6d3c84d788604439aba9fbbd3d65",
+    "semantic_hash": ""
+  },
+  "docs/planning/multiplatform-phase-1/prototypes/README.md": {
+    "mtime": 1793254044.0,
+    "seen": 1793636550.473418,
+    "ast_hash": "63472596dd437218af74db2d21f20d26",
+    "semantic_hash": ""
+  },
+  "docs/planning/multiplatform-phase-1/prototypes/index.html": {
+    "mtime": 1793276959.0,
+    "seen": 1793636550.473418,
+    "ast_hash": "2bc6d973a1e808cc288335e91ff1ca23",
+    "semantic_hash": ""
+  },
+  "graphify-out/memory/query_20260821_013836_hi__i_want_an_option_to_scan_an_album_folder_like.md": {
+    "mtime": 1787276316.0,
+    "seen": 1793636550.473419,
+    "ast_hash": "07f25fee17ce2a82aa8d162ea30b7172",
+    "semantic_hash": ""
+  },
+  "Resources/AppIconArtwork.png": {
+    "mtime": 1793302282.9142804,
+    "seen": 1793636550.4734201,
+    "ast_hash": "95deebfff7f28496b356ae8a047b6818",
+    "semantic_hash": ""
+  },
+  "docs/planning/multiplatform-phase-1/prototypes/assets/city.svg": {
+    "mtime": 1793252605.0,
+    "seen": 1793636550.473427,
+    "ast_hash": "a59adad003e1d8a9e359ffd99a842f30",
+    "semantic_hash": ""
+  },
+  "docs/planning/multiplatform-phase-1/prototypes/assets/coast.svg": {
+    "mtime": 1793252605.0,
+    "seen": 1793636550.473428,
+    "ast_hash": "439035cfa37270d62f5dba0270e7fde7",
+    "semantic_hash": ""
+  },
+  "docs/planning/multiplatform-phase-1/prototypes/assets/desert.svg": {
+    "mtime": 1793252605.0,
+    "seen": 1793636550.473428,
+    "ast_hash": "8f7cb5efb5eb4d0c03c740634a6729b0",
+    "semantic_hash": ""
+  },
+  "docs/planning/multiplatform-phase-1/prototypes/assets/flowers.svg": {
+    "mtime": 1793252605.0,
+    "seen": 1793636550.47343,
+    "ast_hash": "68ef8b92318707bd870d9139976e1bfe",
+    "semantic_hash": ""
+  },
+  "docs/planning/multiplatform-phase-1/prototypes/assets/pines.svg": {
+    "mtime": 1793252605.0,
+    "seen": 1793636550.473431,
+    "ast_hash": "c07e893515397edb8bae33257b7ed231",
+    "semantic_hash": ""
+  },
+  "docs/planning/multiplatform-phase-1/prototypes/assets/river.svg": {
+    "mtime": 1793252605.0,
+    "seen": 1793636550.473431,
+    "ast_hash": "cc4ad6967e638b4a2b03895231a92248",
+    "semantic_hash": ""
+  },
+  "iOSApp/Sources/Assets.xcassets/AppIcon.appiconset/AppIcon.png": {
+    "mtime": 1793302284.0522494,
+    "seen": 1793636550.473432,
+    "ast_hash": "95deebfff7f28496b356ae8a047b6818",
+    "semantic_hash": ""
+  }
+}

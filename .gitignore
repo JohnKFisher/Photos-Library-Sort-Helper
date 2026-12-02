@@ -9,3 +9,7 @@ DerivedData/
 /dist
 /output/
 /tmp/
+
+# Graphify checkout pointers and query cursors vary per machine; reports and versioned caches remain tracked.
+graphify-out/.graphify_root
+graphify-out/cache/last_query_stamp
