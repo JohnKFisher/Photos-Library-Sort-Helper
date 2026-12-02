@@ -346,6 +346,13 @@ struct ReviewWorkspaceView: View {
                     Text("Oldest unsorted · \(model.reviewPassGroupNumber) of \(model.reviewPassGroupCount)")
                         .font(.caption.weight(.bold)).textCase(.uppercase).foregroundStyle(.secondary)
                     Text(model.scopeDescription()).font(.title3.bold()).lineLimit(1)
+                    if model.sourceMode == .album {
+                        Button { model.startAllPhotosReview() } label: {
+                            Label("Switch to All Photos", systemImage: "photo.stack")
+                                .font(.caption.weight(.semibold))
+                        }
+                        .disabled(model.isCommitting || model.isRecheckingPhotos)
+                    }
                 }
                 Spacer(minLength: 8)
                 Menu {

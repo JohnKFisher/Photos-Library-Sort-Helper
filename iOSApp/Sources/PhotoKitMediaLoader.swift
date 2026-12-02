@@ -5,9 +5,24 @@ import PhotosSortCore
 import SwiftUI
 import UIKit
 
+private typealias PhotoKitProgressHandler = @Sendable (
+    Double,
+    Error?,
+    UnsafeMutablePointer<ObjCBool>,
+    [AnyHashable: Any]?
+) -> Void
+
+private final class SendablePhotoImageManager: @unchecked Sendable {
+    let value = PHCachingImageManager()
+
+    func cancelImageRequest(_ requestID: PHImageRequestID) {
+        value.cancelImageRequest(requestID)
+    }
+}
+
 @MainActor
 enum PhotoKitMediaLoader {
-    private static let imageManager = PHCachingImageManager()
+    private static let imageManager = SendablePhotoImageManager()
 
     static func image(
         for asset: PHAsset,
@@ -25,22 +40,28 @@ enum PhotoKitMediaLoader {
                 options.isNetworkAccessAllowed = true
                 options.deliveryMode = deliveryMode
                 options.resizeMode = .exact
-                options.progressHandler = { fraction, _, _, _ in progress?(fraction) }
-                let id = imageManager.requestImage(
-                    for: asset,
-                    targetSize: targetSize,
-                    contentMode: .aspectFit,
-                    options: options
-                ) { image, info in
+                let progressHandler: PhotoKitProgressHandler = { fraction, _, _, _ in
+                    progress?(fraction)
+                }
+                options.progressHandler = progressHandler
+                let acceptsDegradedResult = deliveryMode == .fastFormat
+                let resultHandler: @Sendable (UIImage?, [AnyHashable: Any]?) -> Void = { image, info in
                     guard relay.isActive else { return }
                     if info?[PHImageCancelledKey] as? Bool == true || info?[PHImageErrorKey] != nil {
                         relay.finish(nil)
-                    } else if deliveryMode == .fastFormat || info?[PHImageResultIsDegradedKey] as? Bool != true {
+                    } else if acceptsDegradedResult || info?[PHImageResultIsDegradedKey] as? Bool != true {
                         relay.finish(image.map(MediaValueBox.init))
                     } else if let image {
                         onPreview?(image)
                     }
                 }
+                let id = manager.value.requestImage(
+                    for: asset,
+                    targetSize: targetSize,
+                    contentMode: .aspectFit,
+                    options: options,
+                    resultHandler: resultHandler
+                )
                 relay.setRequestID(id)
             }
         } onCancel: {
@@ -54,26 +75,32 @@ enum PhotoKitMediaLoader {
         targetSize: CGSize,
         progress: (@Sendable (Double) -> Void)? = nil
     ) async -> PHLivePhoto? {
-        let relay = MediaRequestLatch<PHLivePhoto> { imageManager.cancelImageRequest($0) }
+        let manager = imageManager
+        let relay = MediaRequestLatch<PHLivePhoto> { manager.cancelImageRequest($0) }
         let result: MediaValueBox<PHLivePhoto>? = await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
                 relay.install(continuation)
                 let options = PHLivePhotoRequestOptions()
                 options.isNetworkAccessAllowed = true
                 options.deliveryMode = .highQualityFormat
-                options.progressHandler = { fraction, _, _, _ in progress?(fraction) }
-                let id = imageManager.requestLivePhoto(
-                    for: asset,
-                    targetSize: targetSize,
-                    contentMode: .aspectFit,
-                    options: options
-                ) { livePhoto, info in
+                let progressHandler: PhotoKitProgressHandler = { fraction, _, _, _ in
+                    progress?(fraction)
+                }
+                options.progressHandler = progressHandler
+                let resultHandler: @Sendable (PHLivePhoto?, [AnyHashable: Any]?) -> Void = { livePhoto, info in
                     if info?[PHImageCancelledKey] as? Bool == true || info?[PHImageErrorKey] != nil {
                         relay.finish(nil)
                     } else if info?[PHImageResultIsDegradedKey] as? Bool != true {
                         relay.finish(livePhoto)
                     }
                 }
+                let id = manager.value.requestLivePhoto(
+                    for: asset,
+                    targetSize: targetSize,
+                    contentMode: .aspectFit,
+                    options: options,
+                    resultHandler: resultHandler
+                )
                 relay.setRequestID(id)
             }
         } onCancel: {
@@ -86,21 +113,26 @@ enum PhotoKitMediaLoader {
         for asset: PHAsset,
         progress: (@Sendable (Double) -> Void)? = nil
     ) async -> AVAsset? {
-        let relay = MediaRequestLatch<AVAsset> { imageManager.cancelImageRequest($0) }
+        let manager = imageManager
+        let relay = MediaRequestLatch<AVAsset> { manager.cancelImageRequest($0) }
         let result: MediaValueBox<AVAsset>? = await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
                 relay.install(continuation)
                 let options = PHVideoRequestOptions()
                 options.isNetworkAccessAllowed = true
                 options.deliveryMode = .highQualityFormat
-                options.progressHandler = { fraction, _, _, _ in progress?(fraction) }
-                let id = imageManager.requestAVAsset(forVideo: asset, options: options) { avAsset, _, info in
+                let progressHandler: PhotoKitProgressHandler = { fraction, _, _, _ in
+                    progress?(fraction)
+                }
+                options.progressHandler = progressHandler
+                let resultHandler: @Sendable (AVAsset?, AVAudioMix?, [AnyHashable: Any]?) -> Void = { avAsset, _, info in
                     if info?[PHImageCancelledKey] as? Bool == true || info?[PHImageErrorKey] != nil {
                         relay.finish(nil)
                     } else {
                         relay.finish(avAsset)
                     }
                 }
+                let id = manager.value.requestAVAsset(forVideo: asset, options: options, resultHandler: resultHandler)
                 relay.setRequestID(id)
             }
         } onCancel: {
@@ -116,13 +148,13 @@ private struct MediaValueBox<Value>: @unchecked Sendable {
 
 private final class MediaRequestLatch<Value>: @unchecked Sendable {
     private let lock = NSLock()
-    private let cancelRequest: (PHImageRequestID) -> Void
+    private let cancelRequest: @Sendable (PHImageRequestID) -> Void
     private var continuation: CheckedContinuation<MediaValueBox<Value>?, Never>?
     private var requestID: PHImageRequestID?
     private var cancelled = false
     private var finished = false
 
-    init(cancelRequest: @escaping (PHImageRequestID) -> Void) {
+    init(cancelRequest: @escaping @Sendable (PHImageRequestID) -> Void) {
         self.cancelRequest = cancelRequest
     }
 

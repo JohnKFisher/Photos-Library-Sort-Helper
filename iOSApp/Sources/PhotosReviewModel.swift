@@ -2,6 +2,7 @@
 @preconcurrency import Photos
 @preconcurrency import UIKit
 import Combine
+import Dispatch
 import Foundation
 import PhotosSortCore
 
@@ -281,6 +282,20 @@ final class PhotosReviewModel: NSObject, ObservableObject, PHPhotoLibraryChangeO
     }
 
     func startFromHome() {
+        startOwnedWorkflow(scope: captureScope(), requestAuthorization: true)
+    }
+
+    func startAllPhotosReview() {
+        guard !isCommitting else {
+            presentError("Wait for the Photos commit to finish before changing the review scope.")
+            return
+        }
+        guard !isRecheckingPhotos else {
+            presentError("Wait for the Photos membership check to finish before changing the review scope.")
+            return
+        }
+        screen = .home
+        sourceMode = .allPhotos
         startOwnedWorkflow(scope: captureScope(), requestAuthorization: true)
     }
 
@@ -881,26 +896,28 @@ final class PhotosReviewModel: NSObject, ObservableObject, PHPhotoLibraryChangeO
             let player = AVPlayer(playerItem: item)
             player.actionAtItemEnd = .pause
             self.isPreparingSelectedVideoPlayback = true
-            self.selectedVideoItemStatus = item.publisher(for: \.status).sink { [weak self, weak item] status in
-                guard status == .readyToPlay || status == .failed else { return }
-                Task { @MainActor [weak self, weak item] in
-                    guard let self,
-                          let item,
-                          self.currentVideoPlayer?.currentItem === item else { return }
-                    if status == .readyToPlay {
-                        self.isLoadingSelectedVideo = false
-                        self.isPreparingSelectedVideoPlayback = false
-                        self.currentVideoPlayer?.play()
-                    } else {
-                        self.currentVideoPlayer?.pause()
-                        self.currentVideoPlayer = nil
-                        self.isLoadingSelectedVideo = false
-                        self.isPreparingSelectedVideoPlayback = false
-                        self.selectedVideoItemStatus = nil
-                        self.selectedVideoErrorMessage = "This video couldn’t be played. Tap Try Again to reload it."
+            self.selectedVideoItemStatus = item.publisher(for: \.status)
+                .receive(on: DispatchQueue.main)
+                .sink { [weak self, weak item] status in
+                    guard status == .readyToPlay || status == .failed else { return }
+                    Task { @MainActor [weak self, weak item] in
+                        guard let self,
+                              let item,
+                              self.currentVideoPlayer?.currentItem === item else { return }
+                        if status == .readyToPlay {
+                            self.isLoadingSelectedVideo = false
+                            self.isPreparingSelectedVideoPlayback = false
+                            self.currentVideoPlayer?.play()
+                        } else {
+                            self.currentVideoPlayer?.pause()
+                            self.currentVideoPlayer = nil
+                            self.isLoadingSelectedVideo = false
+                            self.isPreparingSelectedVideoPlayback = false
+                            self.selectedVideoItemStatus = nil
+                            self.selectedVideoErrorMessage = "This video couldn’t be played. Tap Try Again to reload it."
+                        }
                     }
                 }
-            }
             self.currentVideoPlayer = player
         }
     }
