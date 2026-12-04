@@ -43,6 +43,18 @@ The Mac app remains the established local-first Photos and Folder review tool. P
 
 Sol's Phase 2 acceptance review found and helped close a Folder-versus-Photos session restoration regression. The final acceptance pass also found that moving all reviewable Folder items could make the automatic empty-source rescan restore stale review choices; that path is now handled as a completed commit and has an app-path regression test. Automated checks do not exercise PhotoKit against a real library or prove multi-device iCloud behavior. The descriptor-backed video loader was exercised with a generated MP4, but broader codecs, seeking, and sustained playback remain unqualified. The iOS UI suite checks launch and permission timing, not an actual Photos review screen. A visual iPad accessibility snapshot also timed out in the simulator automation service. These checks do not substitute for VoiceOver, Dynamic Type, or physical-device acceptance.
 
+## Release and Publication Qualification
+
+- The Homegrown Apps publication proof of concept is accepted as an investigation, not as production infrastructure. It demonstrated scoped foreground filesystem operations and local command initiation. The simple disposable app was accepted with the approved outer-bundle FinderInfo warning; the nested-code app was correctly rejected for nested FinderInfo.
+- Permanent automated publication is a mandatory Stage 7 acceptance requirement. Keep Homegrown Apps as the delivery destination, require durable per-request progress and final policy verification, and preserve rollback. The detailed evidence, recommended architecture, and Stage 9 carry-forward items are in [the Homegrown Apps publication POC](planning/HOMEGROWN_APPS_PUBLICATION_POC.md).
+- Cross-Mac iCloud behavior and external Builds backup coverage remain open Stage 9 gates. Requalify after macOS updates; the narrow metadata behavior may change in future releases.
+
+## Stage 6E — iOS Development Signing
+
+- Use the existing iOS bundle identifier, team setting, and entitlements. The Apple Development certificate's subject OU and the installed wildcard development profile match the configured team; the displayed common-name suffix is not the certificate's Team ID. No signing identity or provisioning profile was changed.
+- The CI release record confirms builds 94 and 95 were consumed on its runner: 94 for tests and 95 for the macOS package. The shared counter was reconciled to 95; the first Cernan iOS archive attempt allocated build 96 and failed during CodeSign with `errSecInternalComponent`. The repository now records 96 as consumed; the next script-driven attempt is 97 unless another counter-consuming workflow runs first.
+- No physical iPhone was connected to Cernan, so device-specific profile coverage, installation, and runtime acceptance remain open. The keychain interaction issue and owner installation steps are recorded in [the iOS development qualification](IOS_DEVELOPMENT_QUALIFICATION.md).
+
 ## Remaining Validation
 
 - Test on real Mac/iPhone/iPad hardware with a disposable Photos library, including two-device edits, delayed/offline iCloud sync, permission changes, renamed/duplicate albums, and large/backdated/missing-date media.
@@ -70,5 +82,7 @@ Sol's Phase 2 acceptance review found and helped close a Folder-versus-Photos se
 ## Project References
 
 - [Approved decisions](DECISIONS.md)
+- [iOS development signing and device qualification](IOS_DEVELOPMENT_QUALIFICATION.md)
+- [Homegrown Apps publication POC and Stage 7 acceptance](planning/HOMEGROWN_APPS_PUBLICATION_POC.md)
 - [Multiplatform Phase 2 roadmap and completion status](planning/multiplatform-phase-1/PHASE2_ROADMAP.md)
 - [Interactive design prototypes](planning/multiplatform-phase-1/prototypes/index.html)
