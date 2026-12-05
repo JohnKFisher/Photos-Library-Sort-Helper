@@ -32,7 +32,7 @@ The Mac app remains the established local-first Photos and Folder review tool. P
 - Mac Photos queue rechecks and iOS membership rechecks serialize against scans/commits so stale membership observations cannot race active work.
 - On first launch with the new Mac Bundle ID, the app makes a validated, one-time copy of local Application Support data from the former Mac Bundle ID; it uses the retired legacy Bundle ID only when the former current-ID folder has no state. It retains every old directory and uses SQLite's backup API for a consistent database snapshot. If the destination already contains unrelated state or an older app is still running, migration stops and preserves the existing data.
 - macOS may require Photos access to be granted again after the Mac Bundle ID change.
-- The approved `com.sidelarklabs.photoslibrarysorthelper` identity passed app and DMG checks at build 106, but Homegrown publication correctly rejected its nested SwiftPM resource bundle. The resource packaging is being corrected for build 107; see the [build 106 record](MACOS_PUBLIC_2.5.5_106_QUALIFICATION.md).
+- Photos Library Sort Helper Public build 107 passed app and DMG qualification and is published to Homegrown Apps as `Photos Library Sort Helper.app`. Cernan verification passed; Jemison confirmation and owner runtime acceptance remain pending. See the [build 107 qualification record](MACOS_PUBLIC_2.5.5_107_QUALIFICATION.md) and [build 106 delivery-failure record](MACOS_PUBLIC_2.5.5_106_QUALIFICATION.md).
 - The new iOS Bundle ID uses a separate app sandbox. Any data left in an installed `com.jkfisher.photoslibrarysorthelper.ios` app container is not automatically transferred by this change.
 
 ## Automated Verification
@@ -46,8 +46,8 @@ Sol's Phase 2 acceptance review found and helped close a Folder-versus-Photos se
 
 ## Release and Publication Qualification
 
-- Automated Homegrown Apps publication is accepted for Stage 7A. The Trek editor was cross-Mac verified and accepted; Photos Library Sort Helper Stage 6F.2 is in progress. Its previous version-numbered app remains in place until the replacement passes owner acceptance.
-- The private outer-bundle FinderInfo exception remains limited to the demonstrated Homegrown Apps copy; nested-code metadata rules are unchanged. Build 106 showed that iCloud adds FinderInfo to this app's icon-only SwiftPM resource bundle, so build 107 excludes that redundant bundle and retains the separately generated app icon.
+- Automated Homegrown Apps publication is accepted for Stage 7A. The Trek editor was cross-Mac verified and accepted. Photos Library Sort Helper build 107 is published and Cernan-verified; Jemison confirmation and owner runtime acceptance remain. Its previous version-numbered app remains in place until acceptance.
+- The private outer-bundle FinderInfo exception remains limited to the demonstrated Homegrown Apps copy; nested-code metadata rules are unchanged. Build 106 showed iCloud adds FinderInfo to this app's icon-only SwiftPM resource bundle. Build 107 excludes that redundant bundle and retains the separately generated app icon; the published app passed with no nested bundles.
 - Cross-Mac iCloud behavior and external Builds backup coverage remain Stage 9 review items. Requalify after macOS updates; the narrow metadata behavior may change in future releases.
 
 ## Stage 6E — iOS Development Signing
