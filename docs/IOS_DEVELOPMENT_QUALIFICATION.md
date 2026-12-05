@@ -2,7 +2,7 @@
 
 Date: 2026-12-04 (Cernan local time)
 Build category: Internal, for owner-only physical-device qualification.
-Status: Build 99 physical-device acceptance is accepted on the owner's iPhone 18 Pro. The permanent GUI-session archive operation produced and verified build 101 while Cernan's screen was locked. After final verifier/recovery hardening was installed, the live service produced and verified build 102. T3 initiation is qualified. The existing ordinary SSH route was previously qualified for macOS signing, but a new iOS archive request from Jemison remains to be exercised.
+Status: Stage 6E signing, service, and physical-device qualifications are complete. Build 99 physical-device acceptance is accepted on the owner's iPhone 18 Pro. The permanent GUI-session archive operation produced and verified build 101 while Cernan's screen was locked; the hardened live service then produced builds 102 and 103. T3 initiation and ordinary SSH initiation from Jemison are qualified. Wireless device installation and physical restart/sleep-wake recovery remain Stage 9 items.
 
 ## Target and signing identity
 
@@ -31,7 +31,7 @@ The successful macOS release workflow explains the discrepancy. On its runner, `
 
 The owner accepted build 99 on the registered iPhone 18 Pro. Device detection, provisioning coverage, installation, app launch, and runtime testing all passed. This is the physical-device runtime acceptance for Stage 6E.
 
-Build 101 changes only version/build metadata relative to that acceptance. The app source, bundle ID, entitlements, team, profile, signing identity, configuration, and scheme are unchanged. Another physical-device installation is not required unless a later change materially affects the qualified application. Wireless installation remains unqualified and is a Stage 9 item.
+Builds 101, 102, and 103 change only version/build metadata relative to that acceptance. The app source, bundle ID, entitlements, team, profile, signing identity, configuration, and scheme are unchanged. Another physical-device installation is not required unless a later change materially affects the qualified application. Wireless installation remains unqualified and is a Stage 9 item.
 
 ## Permanent GUI-session archive operation
 
@@ -51,15 +51,29 @@ After the final hardening was loaded into the existing signing LaunchAgent, T3 r
 
 Build 102 again confirms the Apple Development identity/certificate, team, profile SHA-256 and CMS/system trust, entitlement grants, registered-device coverage, recursive full-strict signature, strict symlinks, arm64 device platform, sealed resources, and dSYM. The app source, bundle identifier, signing settings, entitlements, scheme, and configuration remain unchanged from accepted build 99, so no device reinstall was needed.
 
-The first permanent-service request allocated build 100 but omitted Xcode's explicit `archive` action. The script returned success without producing an `.xcarchive`, so the service correctly withheld publication. Build 100 remains consumed. The fixed lane now passes the explicit `archive` action; builds 101 and 102 succeeded. The repository counter is `102`; the next script-driven build allocates `103`. Marketing version remains `2.5.5`.
+Jemison initiated the next request through ordinary SSH on 2026-12-04 local time using the approved CLI and `photos-sort internal` configuration. Request `517a6ebd-a6ae-4d7d-9621-a1f095b8ca4f` allocated build 103 from 102 and completed successfully. The retained archive is:
+
+`~/Development/Validation/Stage6E-PhotosSort-20261204/photos-sort-iOS-Internal-v2.5.5-build103.xcarchive`
+
+The service record confirms version `2.5.5`, build `103`, bundle ID `com.sidelarklabs.photoslibrarysorthelper.ios`, arm64, Apple Development identity `Apple Development: John Fisher (PV5DE4PFQD)`, certificate SHA-1 `9274951717B111F438F18F8ADA028F2BF4670D70`, and Team ID `5Y9T5WZ4J3`. The approved profile UUID is `a055964a-6928-4042-b6d8-438f30b5feec`; its pinned digest, CMS/system trust, certificate membership, entitlement grants, and six-device coverage passed. Recursive strict signature, strict-symlink, signed-resource, and archive verification passed. The archive's app signature also independently verified on disk, and its embedded entitlements match the expected app identifier and team. No reinstallation was needed because the app and signing configuration are unchanged from build 99.
+
+The first permanent-service request allocated build 100 but omitted Xcode's explicit `archive` action. The script returned success without producing an `.xcarchive`, so the service correctly withheld publication. Build 100 remains consumed. The fixed lane passes the explicit `archive` action; builds 101, 102, and 103 succeeded. The repository counter is `103`; the next script-driven build allocates `104`. Marketing version remains `2.5.5`.
 
 ### Remote initiation boundary
 
-T3 submission of the new operation is qualified by build 101. Ordinary SSH access from Jemison to the existing signer was previously qualified for macOS signing request `9645501c-494d-431c-8aeb-331e06f32a58`. This session's terminal is on Cernan; a local self-SSH check stopped at strict host-key verification, which was not bypassed. An `archive-ios` submission from Jemison was therefore not directly exercised. The operation is exposed through the same CLI and SSH shell route, but operation-specific cross-Mac SSH initiation remains a closeout qualification item.
+T3 submission was qualified by build 101. Cross-Mac ordinary SSH initiation is now qualified by the successful build 103 request from Jemison:
+
+```sh
+ssh cernan '$HOME/Development/Tools/sidelark-signing/bin/sidelark-sign archive-ios photos-sort internal'
+```
+
+The request used the fixed-purpose project and lane IDs; no arbitrary command or caller-provided `xcodebuild` arguments were accepted. It completed and retained the verified archive without a GUI prompt on Jemison.
 
 ### Backup and remaining boundaries
 
-The centralized implementation, tests, registry, and documentation live under `~/Development/Tools/sidelark-signing`, which is included in the Cernan Restic source list and has no Git remote. The Photos project documentation and build counter are versioned and pushed in this repository. The latest Restic attempt while Cernan's screen was locked failed during password-source resolution (Keychain exit 36); rerun from the normally unlocked GUI login session before claiming backup coverage for these updates. Archives written under `~/Development/Validation` are not in the current Restic source list; archive-artifact backup coverage remains a Stage 9 consideration. Service restart recovery is implemented; physical restart and sleep/wake qualification remain Stage 9 items.
+The centralized implementation, tests, registry, and operating documentation live under `~/Development/Tools/sidelark-signing`, which is within the `~/Development/Tools` source included in Cernan's Restic backup; this central Tools directory has no Git remote. The successful snapshot `aeddd597` was created at 2026-12-04 22:39:27 local time (30.699 GiB); the wrapper recorded exit code 0 at 22:40:03 and `backup.log` ended with `BACKUP SUCCESSFUL`. The recorded Restic source list includes both `~/Development/Tools` and `~/Development/Projects`. This confirms source-manifest backup coverage, not a file-level restore/hash check. The snapshot predates build 103 and this documentation closeout. Archives written under `~/Development/Validation` are not in the current Restic source list; archive-artifact backup coverage remains a Stage 9 consideration. Service restart recovery is implemented; physical restart and sleep/wake qualification remain Stage 9 items.
+
+For the latest backup result, inspect `~/Library/Logs/SidelarkBackup/last-result.txt`; detailed Restic output is in `~/Library/Logs/SidelarkBackup/backup.log`, with standard error in `~/Library/Logs/SidelarkBackup/errors.log`.
 
 ## Install a signed build on a connected iPhone
 
@@ -71,7 +85,7 @@ The owner already completed this procedure with build 99. For a later owner-appr
    ```sh
    (
      set -o pipefail
-     ARCHIVE="$HOME/Development/Validation/Stage6E-PhotosSort-20261204/photos-sort-iOS-Internal-v2.5.5-build102.xcarchive"
+     ARCHIVE="$HOME/Development/Validation/Stage6E-PhotosSort-20261204/photos-sort-iOS-Internal-v2.5.5-build103.xcarchive"
      DEVICE_ID="PASTE_PHYSICAL_IPHONE_UDID_HERE"
      APP="$ARCHIVE/Products/Applications/PhotosSort.app"
      PROFILE="$APP/embedded.mobileprovision"
@@ -83,7 +97,7 @@ The owner already completed this procedure with build 99. For a later owner-appr
 
    The guarded subshell stops before installation unless the profile covers the physical device and leaves the interactive Terminal open. If coverage fails, stop and do not enable automatic registration or change the profile without approval.
 
-3. The guarded snippet installs and launches the app. Confirm the app opens. Repeat full runtime acceptance only after a material app change; build 99's accepted runtime remains valid for metadata-only builds 101 and 102.
+3. The guarded snippet installs and launches the app. Confirm the app opens. Repeat full runtime acceptance only after a material app change; build 99's accepted runtime remains valid for metadata-only builds 101 through 103.
 
 4. During a smoke test, avoid **Commit All**. Do not delete an existing installation to work around a signing error because that can remove its app-container data.
 
