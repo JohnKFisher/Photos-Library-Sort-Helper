@@ -51,9 +51,9 @@ Sol's Phase 2 acceptance review found and helped close a Folder-versus-Photos se
 
 ## Stage 6E — iOS Development Signing
 
-- Use the existing iOS bundle identifier, team setting, and entitlements. The Apple Development certificate's subject OU and the installed wildcard development profile match the configured team; the displayed common-name suffix is not the certificate's Team ID. No signing identity or provisioning profile was changed.
-- The CI release record confirms builds 94 and 95 were consumed on its runner: 94 for tests and 95 for the macOS package. The shared counter was reconciled to 95; the first Cernan iOS archive attempt allocated build 96 and failed during CodeSign with `errSecInternalComponent`. The repository now records 96 as consumed; the next script-driven attempt is 97 unless another counter-consuming workflow runs first.
-- No physical iPhone was connected to Cernan, so device-specific profile coverage, installation, and runtime acceptance remain open. The keychain interaction issue and owner installation steps are recorded in [the iOS development qualification](IOS_DEVELOPMENT_QUALIFICATION.md).
+- Preserve the existing iOS bundle identifier, configured team, entitlements, certificate, and development profile. The certificate subject OU and wildcard profile match team `5Y9T5WZ4J3`; the displayed common-name suffix is not the Team ID. No signing identity, profile, device registration, or persistent Keychain permission was changed.
+- Verified iOS Internal archives were produced through Cernan Graphical Terminal as build 97 and a temporary `gui/501` LaunchAgent as build 99. Both use version `2.5.5`, the existing Apple Development identity/profile, arm64, and pass recursive strict plus strict-symlink signature verification. Build 98 failed in a non-GUI agent shell with `errSecInternalComponent` and is consumed. The temporary GUI job succeeded without persistent Keychain changes, then was unloaded and removed.
+- The current repository counter is 99; the next build allocates 100. Ordinary non-GUI signing is not qualified; the existing GUI-session pattern can sign an iOS archive, but actual remote initiation from Jemison remains unqualified. The iPhone's membership in the profile's six registered devices, physical installation, and owner runtime acceptance are still open. See [the iOS development qualification](IOS_DEVELOPMENT_QUALIFICATION.md) for evidence and exact device steps.
 
 ## Remaining Validation
 
