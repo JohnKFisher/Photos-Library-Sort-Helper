@@ -1,4 +1,4 @@
-name: Build
+name: CI Tests
 
 on:
   push:
@@ -28,14 +28,3 @@ jobs:
 
       - name: Run tests
         run: ./scripts/run_swift_tests.sh
-
-      - name: Build packaged app and DMG
-        run: ./scripts/build_app.sh
-
-      - name: Upload DMG artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: photos-library-sort-helper-macos-universal-dmg
-          path: dist/PhotosLibrarySortHelper-macos-universal.dmg
-          retention-days: 30
-          if-no-files-found: error

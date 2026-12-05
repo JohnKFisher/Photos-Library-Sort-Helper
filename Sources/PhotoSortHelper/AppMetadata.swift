@@ -8,11 +8,11 @@ enum AppMetadata {
     static let aboutSummary = "Review similar media from Apple Photos or a regular folder safely. Nothing is deleted automatically; follow-up actions only happen when you explicitly queue albums or commit sibling queue folders."
 
     static var version: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "2.5.0"
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "Unknown"
     }
 
     static var build: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "2"
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "Unknown"
     }
 
     static var releaseLabel: String {

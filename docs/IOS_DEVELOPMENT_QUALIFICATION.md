@@ -20,6 +20,14 @@ The repository was at version `2.5.5`, `BUILD_NUMBER` 93, and iOS `CURRENT_PROJE
 
 The successful macOS release workflow explains the discrepancy. On its runner, `scripts/run_swift_tests.sh` incremented the shared counter 93 to 94, then `scripts/build_app.sh` incremented it 94 to 95. The runner used 95 for the macOS package and release tag but did not commit its working-counter changes. Therefore 94 and 95 are consumed shared allocations, and the repository floor was reconciled to 95 before the iOS attempt. See the [successful release workflow run](https://github.com/JohnKFisher/Photos-Library-Sort-Helper/actions/runs/46931312327) and [Build 95 release](https://github.com/JohnKFisher/Photos-Library-Sort-Helper/releases/tag/v2.5.5-build.95).
 
+## Stage 6F.2 shared counter reconciliation
+
+The Stage 6E record above ended at build 103 and described 104 as the next allocation. Subsequent GitHub Actions history showed two more consumed numbers. On each of the independent hosted runs, the test script incremented its checkout from 103 to 104 and the macOS packaging script incremented it again to 105. Both runs therefore used 104 and 105; neither runner committed those temporary changes. The Release run created `v2.5.5-build.105`. See [Build workflow run 47477521197](https://github.com/JohnKFisher/Photos-Library-Sort-Helper/actions/runs/47477521197), [Release workflow run 47477521202](https://github.com/JohnKFisher/Photos-Library-Sort-Helper/actions/runs/47477521202), and [the v2.5.5 build 105 release](https://github.com/JohnKFisher/Photos-Library-Sort-Helper/releases/tag/v2.5.5-build.105).
+
+Builds 104 and 105 are treated as consumed even though duplicate hosted runs used the same two values. The repository floor is therefore 105, and the Stage 6F.2 Public macOS allocation is 106. The existing iOS archive service remains unchanged and will allocate the next shared value, 107, when a later archive is requested. No iOS archive is required for this metadata-only Stage 6F.2 change.
+
+To prevent another duplicate allocation, `scripts/run_swift_tests.sh` no longer increments; local and hosted tests leave the authoritative counter unchanged. The `CI Tests` workflow runs tests only. App packaging and the iOS archive each allocate once, under a common same-checkout lock. The GitHub Release workflow only responds to `VERSION` changes and requires a matching committed `RELEASE_ALLOCATION.json`, so a Public build number push cannot trigger a release. See [macOS Public distribution](MACOS_PUBLIC_DISTRIBUTION.md) for the allocation procedure.
+
 ## Historical signing attempts
 
 - Build 96: the first script-driven iOS signing attempt failed during CodeSign with `errSecInternalComponent`; it remains consumed.

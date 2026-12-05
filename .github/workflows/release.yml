@@ -6,8 +6,16 @@ on:
       - main
     paths:
       - VERSION
-      - BUILD_NUMBER
   workflow_dispatch:
+    inputs:
+      release_allocation_id:
+        description: Allocation ID printed by scripts/bump_release_version.sh
+        required: true
+        type: string
+
+concurrency:
+  group: photos-sort-release-${{ github.ref }}
+  cancel-in-progress: false
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
@@ -30,6 +38,68 @@ jobs:
 
       - name: Show Swift version
         run: swift --version
+
+      - name: Read release version metadata
+        id: version
+        env:
+          REQUESTED_ALLOCATION_ID: ${{ inputs.release_allocation_id || '' }}
+        run: |
+          /usr/bin/python3 - <<'PY'
+          import json
+          import os
+          import pathlib
+          import re
+          import subprocess
+          import sys
+
+          version = pathlib.Path("VERSION").read_text().strip()
+          build = pathlib.Path("BUILD_NUMBER").read_text().strip()
+          allocation = json.loads(pathlib.Path("RELEASE_ALLOCATION.json").read_text())
+          if not isinstance(allocation, dict):
+              raise SystemExit("RELEASE_ALLOCATION.json must be an object.")
+          allocation_id = allocation.get("allocation_id", "")
+          expected = {
+              "schema_version": 1,
+              "allocation_id": allocation_id,
+              "version": version,
+              "build_number": build,
+          }
+          if allocation != expected or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version) or not re.fullmatch(r"[0-9]+", build):
+              raise SystemExit("Committed release allocation does not match VERSION and BUILD_NUMBER.")
+          if not re.fullmatch(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", allocation_id):
+              raise SystemExit("Release allocation ID is invalid.")
+          if os.environ["GITHUB_REF"] != "refs/heads/main":
+              raise SystemExit("GitHub releases may only be built from main.")
+          changed = set(subprocess.run(
+              ["git", "diff-tree", "--no-commit-id", "--name-only", "-r", os.environ["GITHUB_SHA"]],
+              check=True, text=True, capture_output=True
+          ).stdout.splitlines())
+          required = {"VERSION", "BUILD_NUMBER", "iOSApp/BuildVersion.xcconfig", "RELEASE_ALLOCATION.json"}
+          if not required.issubset(changed):
+              raise SystemExit(f"HEAD is not a dedicated release allocation commit: {sorted(changed)}")
+          requested = os.environ.get("REQUESTED_ALLOCATION_ID", "")
+          if os.environ["GITHUB_EVENT_NAME"] == "workflow_dispatch" and requested != allocation_id:
+              raise SystemExit("Manual dispatch must provide this committed release allocation ID.")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write(f"marketing_version={version}\n")
+              output.write(f"build_number={build}\n")
+              output.write(f"tag_name=v{version}-build.{build}\n")
+              output.write(f"allocation_id={allocation_id}\n")
+          PY
+
+      - name: Reserve release allocation tag
+        env:
+          TAG_NAME: ${{ steps.version.outputs.tag_name }}
+          ALLOCATION_ID: ${{ steps.version.outputs.allocation_id }}
+        run: |
+          if git show-ref --verify --quiet "refs/tags/$TAG_NAME"; then
+            echo "Release allocation tag already exists: $TAG_NAME" >&2
+            exit 1
+          fi
+          git -c user.name='github-actions[bot]' \
+            -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            tag -a "$TAG_NAME" -m "Photos Library Sort Helper release allocation $ALLOCATION_ID" "$GITHUB_SHA"
+          git push origin "refs/tags/$TAG_NAME"
 
       - name: Run tests
         run: ./scripts/run_swift_tests.sh
@@ -85,7 +155,7 @@ jobs:
       - name: Build packaged app and DMG
         env:
           CODESIGN_IDENTITY: ${{ secrets.MACOS_CODESIGN_IDENTITY }}
-        run: ./scripts/build_app.sh
+        run: BUILD_NUMBER_PREALLOCATED="$(cat BUILD_NUMBER)" ./scripts/build_app.sh
 
       - name: Notarize and staple DMG
         env:
@@ -94,22 +164,13 @@ jobs:
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
         run: ./scripts/notarize_dmg.sh
 
-      - name: Read version metadata
-        id: version
-        run: |
-          marketing_version=$(cat VERSION)
-          build_number=$(cat BUILD_NUMBER)
-          echo "marketing_version=$marketing_version" >> "$GITHUB_OUTPUT"
-          echo "build_number=$build_number" >> "$GITHUB_OUTPUT"
-          echo "tag_name=v$marketing_version-build.$build_number" >> "$GITHUB_OUTPUT"
-
       - name: Generate release notes
         id: notes
         env:
           TAG_NAME: ${{ steps.version.outputs.tag_name }}
         run: |
           notes_file="$RUNNER_TEMP/release-notes.md"
-          previous_tag="$(git tag --list 'v*' --sort=-version:refname | grep -Fxv "$TAG_NAME" | head -n1 || true)"
+          previous_tag="$(gh release list --limit 1 --json tagName --jq '.[0].tagName' || true)"
 
           if [[ -n "$previous_tag" ]]; then
             commit_subjects="$(git log "${previous_tag}..HEAD" --format='%s')"
@@ -153,7 +214,7 @@ jobs:
           retention-days: 30
           if-no-files-found: error
 
-      - name: Create or update GitHub release
+      - name: Create GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG_NAME: ${{ steps.version.outputs.tag_name }}
@@ -161,13 +222,6 @@ jobs:
           BUILD_NUMBER: ${{ steps.version.outputs.build_number }}
           NOTES_FILE: ${{ steps.notes.outputs.notes_file }}
         run: |
-          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
-            gh release edit "$TAG_NAME" \
-              --title "Photos Library Sort Helper $MARKETING_VERSION (Build $BUILD_NUMBER)" \
-              --notes-file "$NOTES_FILE"
-            gh release upload "$TAG_NAME" dist/PhotosLibrarySortHelper-macos-universal.dmg --clobber
-          else
-            gh release create "$TAG_NAME" dist/PhotosLibrarySortHelper-macos-universal.dmg \
-              --title "Photos Library Sort Helper $MARKETING_VERSION (Build $BUILD_NUMBER)" \
-              --notes-file "$NOTES_FILE"
-          fi
+          gh release create "$TAG_NAME" dist/PhotosLibrarySortHelper-macos-universal.dmg --verify-tag \
+            --title "Photos Library Sort Helper $MARKETING_VERSION (Build $BUILD_NUMBER)" \
+            --notes-file "$NOTES_FILE"

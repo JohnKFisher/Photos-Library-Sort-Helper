@@ -3,7 +3,8 @@
 ## Current Source Version
 
 - Marketing version: `2.5.5` (`VERSION`)
-- Build number: authoritative value in `BUILD_NUMBER`; local build/test scripts increment it before each app build.
+- Build number: authoritative value in `BUILD_NUMBER`; allocation is explicit and shared by macOS and iOS. Tests no longer allocate builds, and each app build uses exactly one committed allocation. See [the macOS Public distribution workflow](MACOS_PUBLIC_DISTRIBUTION.md) and [iOS build qualification](IOS_DEVELOPMENT_QUALIFICATION.md).
+- Both app targets receive version metadata from the root authority. About-screen fallbacks now say `Unknown` when bundle metadata is missing instead of showing stale `2.5.0` / build `2` values.
 - The repository-root version files feed both the Mac package and iOS target. The Mac app Bundle ID is `com.sidelarklabs.photoslibrarysorthelper`; the iOS app Bundle ID is `com.sidelarklabs.photoslibrarysorthelper.ios` and its UI-test target is `com.sidelarklabs.photoslibrarysorthelper.iosUITests`. The Mac deployment target, architectures, signing configuration, package name, and release workflow remain in place.
 - A successful local build is not a signed or published release. `dist/` artifacts can lag source.
 
@@ -31,7 +32,7 @@ The Mac app remains the established local-first Photos and Folder review tool. P
 - Mac Photos queue rechecks and iOS membership rechecks serialize against scans/commits so stale membership observations cannot race active work.
 - On first launch with the new Mac Bundle ID, the app makes a validated, one-time copy of local Application Support data from the former Mac Bundle ID; it uses the retired legacy Bundle ID only when the former current-ID folder has no state. It retains every old directory and uses SQLite's backup API for a consistent database snapshot. If the destination already contains unrelated state or an older app is still running, migration stops and preserves the existing data.
 - macOS may require Photos access to be granted again after the Mac Bundle ID change.
-- This identity change has not been repackaged for Mac yet. The most recent packaged Mac build is build 63 and still uses the former `com.jkfisher.photoslibrarysorthelper` identifier.
+- The approved `com.sidelarklabs.photoslibrarysorthelper` identity is qualified for macOS Public distribution in Stage 6F.2; see the [build 106 qualification record](MACOS_PUBLIC_2.5.5_106_QUALIFICATION.md).
 - The new iOS Bundle ID uses a separate app sandbox. Any data left in an installed `com.jkfisher.photoslibrarysorthelper.ios` app container is not automatically transferred by this change.
 
 ## Automated Verification
@@ -45,15 +46,15 @@ Sol's Phase 2 acceptance review found and helped close a Folder-versus-Photos se
 
 ## Release and Publication Qualification
 
-- The Homegrown Apps publication proof of concept is accepted as an investigation, not as production infrastructure. It demonstrated scoped foreground filesystem operations and local command initiation. The simple disposable app was accepted with the approved outer-bundle FinderInfo warning; the nested-code app was correctly rejected for nested FinderInfo.
-- Permanent automated publication is a mandatory Stage 7 acceptance requirement. Keep Homegrown Apps as the delivery destination, require durable per-request progress and final policy verification, and preserve rollback. The detailed evidence, recommended architecture, and Stage 9 carry-forward items are in [the Homegrown Apps publication POC](planning/HOMEGROWN_APPS_PUBLICATION_POC.md).
-- Cross-Mac iCloud behavior and external Builds backup coverage remain open Stage 9 gates. Requalify after macOS updates; the narrow metadata behavior may change in future releases.
+- Automated Homegrown Apps publication is accepted for Stage 7A. The Trek editor was cross-Mac verified and accepted; Photos Library Sort Helper Stage 6F.2 is in progress. Its previous version-numbered app remains in place until the replacement passes owner acceptance.
+- The private outer-bundle FinderInfo exception remains limited to the demonstrated Homegrown Apps copy; nested-code metadata rules are unchanged. SwiftPM resource bundles must remain present through build and publication verification; see the Stage 6F.2 qualification record for the result.
+- Cross-Mac iCloud behavior and external Builds backup coverage remain Stage 9 review items. Requalify after macOS updates; the narrow metadata behavior may change in future releases.
 
 ## Stage 6E — iOS Development Signing
 
 - Preserve the existing iOS bundle identifier, team, entitlements, certificate, and development profile. The certificate subject OU and wildcard profile match team `5Y9T5WZ4J3`; the displayed common-name suffix is not the Team ID. No signing identity, profile, device registration, or persistent Keychain permission changed.
-- Owner physical-device acceptance of build 99 on the iPhone 18 Pro is accepted: device detection, profile coverage, installation, launch, and runtime testing passed. Builds 101–103 preserve the app source and signing configuration, so they did not require another install.
-- The centralized signer provides a fixed-purpose iOS archive operation through the existing serial Aqua queue. T3 build 101 qualified execution while Cernan's screen was locked; hardened builds 102 and 103 passed archive verification. Build 103 was initiated from Jemison over ordinary SSH using only the approved project/lane IDs. The service registry supports multiple independently validated project/lane entries and rejects arbitrary shell commands and caller-supplied `xcodebuild` arguments. The signing-service suite passes 103 tests, including publication-collision recovery, pinned profile digest/grants, and command-boundary checks. Build 100 remains consumed because its request omitted Xcode's `archive` action and produced no archive. The current counter is 103; the next build allocates 104.
+- Owner physical-device acceptance of build 99 on the iPhone 18 Pro is accepted: device detection, profile coverage, installation, launch, and runtime testing passed. Builds 101–103 preserve the app source and signing configuration, so they did not require another install. The Stage 6F counter reconciliation is recorded separately below.
+- The centralized signer provides a fixed-purpose iOS archive operation through the existing serial Aqua queue. T3 build 101 qualified execution while Cernan's screen was locked; hardened builds 102 and 103 passed archive verification. Build 103 was initiated from Jemison over ordinary SSH using only the approved project/lane IDs. The service registry supports multiple independently validated project/lane entries and rejects arbitrary shell commands and caller-supplied `xcodebuild` arguments. The signing-service suite passes 103 tests, including publication-collision recovery, pinned profile digest/grants, and command-boundary checks. Build 100 remains consumed because its request omitted Xcode's `archive` action and produced no archive. The Stage 6E closeout counter was 103; subsequent shared allocations are documented in the iOS qualification record.
 - A successful Cernan Restic snapshot (`aeddd597`, 2026-12-04 22:39 local) included the `Development/Tools` and `Development/Projects` source roots, covering the centralized signing implementation by source manifest. The snapshot predates build 103 and this closeout; the updated counter and docs are committed and pushed here. File-level restore/hash verification was not performed. Wireless device installation, physical-restart/sleep-wake recovery, and backup coverage for archives stored under `Development/Validation` remain Stage 9 items. See [the iOS development qualification](IOS_DEVELOPMENT_QUALIFICATION.md) for full evidence and wired install instructions.
 
 ## Remaining Validation

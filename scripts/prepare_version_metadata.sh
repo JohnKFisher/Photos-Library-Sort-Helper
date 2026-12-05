@@ -4,6 +4,12 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT_DIR"
 
+MODE="${1:-all}"
+if [[ "$#" -gt 1 || ( "$MODE" != "all" && "$MODE" != "mac-only" ) ]]; then
+    echo "Usage: $0 [all|mac-only]" >&2
+    exit 2
+fi
+
 MARKETING_VERSION="$(cat VERSION)"
 BUILD_NUMBER="$(cat BUILD_NUMBER)"
 if ! [[ "$MARKETING_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
@@ -15,21 +21,27 @@ if ! [[ "$BUILD_NUMBER" =~ ^[0-9]+$ ]]; then
     exit 1
 fi
 
-IOS_VERSION_FILE="$ROOT_DIR/iOSApp/BuildVersion.xcconfig"
-IOS_VERSION_TMP="$(mktemp "$ROOT_DIR/iOSApp/BuildVersion.XXXXXX")"
 BUILD_INFO_DIR="$ROOT_DIR/.build"
 BUILD_INFO_FILE="$BUILD_INFO_DIR/BuildInfo.plist"
-BUILD_INFO_TMP="$(mktemp "${TMPDIR:-/tmp}/photosort-build-info.XXXXXX.plist")"
+BUILD_INFO_TMP="$(mktemp "${TMPDIR:-/tmp}/photosort-build-info.XXXXXX")"
+IOS_VERSION_FILE="$ROOT_DIR/iOSApp/BuildVersion.xcconfig"
+IOS_VERSION_TMP=""
+if [[ "$MODE" == "all" ]]; then
+    IOS_VERSION_TMP="$(mktemp "$ROOT_DIR/iOSApp/BuildVersion.XXXXXX")"
+fi
 cleanup() {
-    rm -f "$IOS_VERSION_TMP" "$BUILD_INFO_TMP"
+    if [[ -n "$IOS_VERSION_TMP" ]]; then rm -f "$IOS_VERSION_TMP"; fi
+    rm -f "$BUILD_INFO_TMP"
 }
 trap cleanup EXIT
 
+if [[ "$MODE" == "all" ]]; then
 cat > "$IOS_VERSION_TMP" <<EOF
 MARKETING_VERSION = $MARKETING_VERSION
 CURRENT_PROJECT_VERSION = $BUILD_NUMBER
 EOF
 mv "$IOS_VERSION_TMP" "$IOS_VERSION_FILE"
+fi
 
 INFO_PLIST_PATH="${INFO_PLIST_PATH:-$ROOT_DIR/Resources/Info.plist}"
 mkdir -p "$BUILD_INFO_DIR"
@@ -45,4 +57,8 @@ else
     /usr/libexec/PlistBuddy -c "Add :CFBundleVersion string $BUILD_NUMBER" "$BUILD_INFO_TMP"
 fi
 mv "$BUILD_INFO_TMP" "$BUILD_INFO_FILE"
-echo "Prepared derived Mac/iOS metadata for $MARKETING_VERSION ($BUILD_NUMBER)."
+if [[ "$MODE" == "mac-only" ]]; then
+    echo "Prepared macOS build metadata for $MARKETING_VERSION ($BUILD_NUMBER)."
+else
+    echo "Prepared derived Mac/iOS metadata for $MARKETING_VERSION ($BUILD_NUMBER)."
+fi

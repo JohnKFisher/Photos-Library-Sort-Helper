@@ -4,9 +4,22 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT_DIR"
 
+if [[ "${PHOTOS_SORT_BUILD_LOCK_HELD:-0}" != "1" ]]; then
+    exec /usr/bin/python3 "$ROOT_DIR/scripts/with_build_lock.py" "$ROOT_DIR/scripts/build_app.sh" "$@"
+fi
+
 INFO_PLIST_PATH="${INFO_PLIST_PATH:-$ROOT_DIR/Resources/Info.plist}"
 ENTITLEMENTS_PATH="${ENTITLEMENTS_PATH:-$ROOT_DIR/Resources/PhotosLibrarySortHelper.entitlements}"
-INFO_PLIST_PATH="$INFO_PLIST_PATH" "$ROOT_DIR/scripts/bump_build_number.sh"
+if [[ -n "${BUILD_NUMBER_PREALLOCATED:-}" ]]; then
+    CURRENT_BUILD="$(cat "$ROOT_DIR/BUILD_NUMBER")"
+    if [[ "$BUILD_NUMBER_PREALLOCATED" != "$CURRENT_BUILD" ]]; then
+        echo "BUILD_NUMBER_PREALLOCATED=$BUILD_NUMBER_PREALLOCATED does not match BUILD_NUMBER=$CURRENT_BUILD." >&2
+        exit 2
+    fi
+    INFO_PLIST_PATH="$INFO_PLIST_PATH" "$ROOT_DIR/scripts/prepare_version_metadata.sh" mac-only
+else
+    INFO_PLIST_PATH="$INFO_PLIST_PATH" "$ROOT_DIR/scripts/bump_build_number.sh"
+fi
 BUILD_INFO_PLIST_PATH="$ROOT_DIR/.build/BuildInfo.plist"
 DISPLAY_NAME="$(
     /usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$INFO_PLIST_PATH"
@@ -80,12 +93,19 @@ fi
 echo "Creating app bundle at: $APP_DIR"
 mkdir -p "$(dirname "$APP_DIR")"
 rm -rf "$APP_DIR"
-rm -f "$DMG_PATH"
+if [[ "${SKIP_DMG:-0}" != "1" ]]; then rm -f "$DMG_PATH"; fi
 mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources"
 
 lipo -create "$ARM_EXECUTABLE_PATH" "$X86_EXECUTABLE_PATH" -output "$APP_DIR/Contents/MacOS/$EXECUTABLE_NAME"
 cp "$BUILD_INFO_PLIST_PATH" "$APP_DIR/Contents/Info.plist"
 cp -R "$RESOURCE_BUNDLE_PATH" "$APP_DIR/Contents/Resources/"
+if [[ -n "${SIDELARK_BUILD_EVIDENCE_FILE:-}" ]]; then
+    if [[ ! -f "$SIDELARK_BUILD_EVIDENCE_FILE" ]]; then
+        echo "Missing Public build evidence: $SIDELARK_BUILD_EVIDENCE_FILE" >&2
+        exit 1
+    fi
+    cp "$SIDELARK_BUILD_EVIDENCE_FILE" "$APP_DIR/Contents/Resources/SidelarkBuildEvidence.json"
+fi
 chmod +x "$APP_DIR/Contents/MacOS/$EXECUTABLE_NAME"
 
 echo "Generating AppIcon.icns..."
@@ -115,23 +135,25 @@ if [[ "$(
 fi
 rm -f "$APP_ENTITLEMENTS_TMP"
 
-echo "Creating DMG at: $DMG_PATH"
-hdiutil create \
-    -volname "$DISPLAY_NAME" \
-    -srcfolder "$APP_DIR" \
-    -ov -format UDZO \
-    "$DMG_PATH" >/dev/null
+if [[ "${SKIP_DMG:-0}" != "1" ]]; then
+    echo "Creating DMG at: $DMG_PATH"
+    hdiutil create \
+        -volname "$DISPLAY_NAME" \
+        -srcfolder "$APP_DIR" \
+        -ov -format UDZO \
+        "$DMG_PATH" >/dev/null
 
-if [[ "$CODESIGN_IDENTITY" != "-" ]]; then
-    echo "Code-signing DMG..."
-    codesign --force --timestamp --sign "$CODESIGN_IDENTITY" "$DMG_PATH"
+    if [[ "$CODESIGN_IDENTITY" != "-" ]]; then
+        echo "Code-signing DMG..."
+        codesign --force --timestamp --sign "$CODESIGN_IDENTITY" "$DMG_PATH"
 
-    echo "Verifying DMG signature..."
-    codesign --verify --strict --verbose=2 "$DMG_PATH"
+        echo "Verifying DMG signature..."
+        codesign --verify --strict --verbose=2 "$DMG_PATH"
+    fi
 fi
 
 echo "Done."
 echo "App: $APP_DIR"
-echo "DMG: $DMG_PATH"
+if [[ "${SKIP_DMG:-0}" != "1" ]]; then echo "DMG: $DMG_PATH"; fi
 echo "Version: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP_DIR/Contents/Info.plist")"
 echo "Build: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP_DIR/Contents/Info.plist")"
