@@ -2,7 +2,7 @@
 
 Date: 2026-12-04 (Cernan local time)
 Build category: Internal, for owner-only physical-device qualification.
-Status: Build 99 physical-device acceptance is accepted on the owner's iPhone 18 Pro. The permanent GUI-session archive operation produced and verified build 101 while Cernan's screen was locked. T3 initiation is qualified. The existing ordinary SSH route was previously qualified for macOS signing, but a new iOS archive request from Jemison remains to be exercised.
+Status: Build 99 physical-device acceptance is accepted on the owner's iPhone 18 Pro. The permanent GUI-session archive operation produced and verified build 101 while Cernan's screen was locked. After final verifier/recovery hardening was installed, the live service produced and verified build 102. T3 initiation is qualified. The existing ordinary SSH route was previously qualified for macOS signing, but a new iOS archive request from Jemison remains to be exercised.
 
 ## Target and signing identity
 
@@ -45,7 +45,13 @@ T3 initiated request `dabb6682-3baa-4112-a3a4-96c0cb5953f5` for build 101. It ra
 
 Evidence reports version `2.5.5`, build `101`, scheme `PhotosSort`, app ID `com.sidelarklabs.photoslibrarysorthelper.ios`, Apple Development identity `Apple Development: John Fisher (PV5DE4PFQD)`, certificate SHA-1 `9274951717B111F438F18F8ADA028F2BF4670D70`, Team ID `5Y9T5WZ4J3`, arm64, and profile `a055964a-6928-4042-b6d8-438f30b5feec`. The exact owner-pinned profile digest and CMS signature/system trust validate; its certificate membership is correct, it lists six devices, and it expires 2027-12-02. Signed `application-identifier`, team entitlement, and `get-task-allow=true` match policy and are authorized by the profile. Recursive full-strict signature, separate strict-symlink, device-platform, resource-seal, and dSYM checks passed. Archive size is 11,449,440 bytes.
 
-The first permanent-service request allocated build 100 but omitted Xcode's explicit `archive` action. The script returned success without producing an `.xcarchive`, so the service correctly withheld publication. Build 100 remains consumed. The fixed lane now passes the explicit `archive` action; build 101 succeeded. The repository counter is `101`; the next script-driven build allocates `102`. Marketing version remains `2.5.5`.
+After the final hardening was loaded into the existing signing LaunchAgent, T3 request `57a1ec0d-1eb0-4584-9fc0-00fe406d0ee0` built and retained version 2.5.5 build 102. It ran from 02:44:15 to 02:44:26 UTC on 2026-12-05, allocated 102 from 101, and passed the current service verifier. Its archive is:
+
+`~/Development/Validation/Stage6E-PhotosSort-20261204/photos-sort-iOS-Internal-v2.5.5-build102.xcarchive`
+
+Build 102 again confirms the Apple Development identity/certificate, team, profile SHA-256 and CMS/system trust, entitlement grants, registered-device coverage, recursive full-strict signature, strict symlinks, arm64 device platform, sealed resources, and dSYM. The app source, bundle identifier, signing settings, entitlements, scheme, and configuration remain unchanged from accepted build 99, so no device reinstall was needed.
+
+The first permanent-service request allocated build 100 but omitted Xcode's explicit `archive` action. The script returned success without producing an `.xcarchive`, so the service correctly withheld publication. Build 100 remains consumed. The fixed lane now passes the explicit `archive` action; builds 101 and 102 succeeded. The repository counter is `102`; the next script-driven build allocates `103`. Marketing version remains `2.5.5`.
 
 ### Remote initiation boundary
 
@@ -65,7 +71,7 @@ The owner already completed this procedure with build 99. For a later owner-appr
    ```sh
    (
      set -o pipefail
-     ARCHIVE="$HOME/Development/Validation/Stage6E-PhotosSort-20261204/photos-sort-iOS-Internal-v2.5.5-build101.xcarchive"
+     ARCHIVE="$HOME/Development/Validation/Stage6E-PhotosSort-20261204/photos-sort-iOS-Internal-v2.5.5-build102.xcarchive"
      DEVICE_ID="PASTE_PHYSICAL_IPHONE_UDID_HERE"
      APP="$ARCHIVE/Products/Applications/PhotosSort.app"
      PROFILE="$APP/embedded.mobileprovision"
@@ -77,7 +83,7 @@ The owner already completed this procedure with build 99. For a later owner-appr
 
    The guarded subshell stops before installation unless the profile covers the physical device and leaves the interactive Terminal open. If coverage fails, stop and do not enable automatic registration or change the profile without approval.
 
-3. The guarded snippet installs and launches the app. Confirm the app opens. Repeat full runtime acceptance only after a material app change; build 99's accepted runtime remains valid for metadata-only build 101.
+3. The guarded snippet installs and launches the app. Confirm the app opens. Repeat full runtime acceptance only after a material app change; build 99's accepted runtime remains valid for metadata-only builds 101 and 102.
 
 4. During a smoke test, avoid **Commit All**. Do not delete an existing installation to work around a signing error because that can remove its app-container data.
 
