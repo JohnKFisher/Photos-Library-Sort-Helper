@@ -1,77 +1,84 @@
 # iOS Development Signing and Device Qualification
 
-Date: 2026-12-04 (updated after Cernan signing qualification)
+Date: 2026-12-04 (Cernan local time)
 Build category: Internal, for owner-only physical-device qualification.
-Status: iOS development signing is qualified in Cernan's graphical session. Direct non-GUI signing remains unavailable; a fixed one-shot Aqua LaunchAgent archive succeeded without Keychain changes. Actual remote initiation from Jemison and owner physical-device acceptance remain open.
+Status: Build 99 physical-device acceptance is accepted on the owner's iPhone 18 Pro. The permanent GUI-session archive operation produced and verified build 101 while Cernan's screen was locked. T3 initiation is qualified. The existing ordinary SSH route was previously qualified for macOS signing, but a new iOS archive request from Jemison remains to be exercised.
 
-## Target and identity review
+## Target and signing identity
 
-The existing `PhotosSort` target uses automatic development signing, bundle identifier `com.sidelarklabs.photoslibrarysorthelper.ios`, and development team `5Y9T5WZ4J3` in both Debug and Release. Its Info.plist derives the version and build from the repository's existing `VERSION` and `BUILD_NUMBER` source. The iOS target has no separate custom entitlements file. No bundle identifier, team setting, entitlement, privacy string, or app-data location was changed.
+The existing `PhotosSort` target uses automatic development signing, bundle identifier `com.sidelarklabs.photoslibrarysorthelper.ios`, and development team `5Y9T5WZ4J3` in both Debug and Release. Its Info.plist derives version and build from the repository's existing `VERSION` and `BUILD_NUMBER`. The iOS target has no separate custom entitlements file. No bundle identifier, team setting, entitlement, privacy string, or app-data location changed for Stage 6E.
 
-The installed Apple Development identity's displayed common name contains `PV5DE4PFQD`, but its X.509 subject `OU` is `5Y9T5WZ4J3`, matching the project. Apple's [TN3161](https://developer.apple.com/documentation/technotes/tn3161-inside-code-signing-certificates/) specifies that the Team ID is in the certificate subject's `OU`; the common-name suffix was not evidence of a different signing team. The valid identity is present on Cernan and expires in July 2027.
+The Apple Development identity's displayed common name contains `PV5DE4PFQD`, but its X.509 subject `OU` is `5Y9T5WZ4J3`, matching the configured project team. Apple's [TN3161](https://developer.apple.com/documentation/technotes/tn3161-inside-code-signing-certificates/) specifies that the Team ID is in the certificate subject's `OU`; the common-name suffix did not indicate another signing team. The certificate SHA-1 is `9274951717B111F438F18F8ADA028F2BF4670D70`; it expires 2027-07-12.
 
-The current Xcode profile store contains an unexpired `iOS Team Provisioning Profile: *` for team `5Y9T5WZ4J3` and application identifier prefix `5Y9T5WZ4J3.*`. It includes the installed Apple Development certificate and six registered device identifiers and expires in December 2027. The earlier “no profile” finding came from inspecting only the legacy provisioning-profile directory; it did not cover Xcode's current `UserData/Provisioning Profiles` directory. The wildcard profile is a development profile, not an App Store or TestFlight profile.
+The current Xcode profile store contains the unexpired wildcard `iOS Team Provisioning Profile: *`, UUID `a055964a-6928-4042-b6d8-438f30b5feec`, for team `5Y9T5WZ4J3` and application identifier prefix `5Y9T5WZ4J3.*`. It includes the Apple Development certificate and six registered device identifiers and expires 2027-12-02. The earlier “no profile” finding came from inspecting only the legacy provisioning-profile directory, not Xcode's current `UserData/Provisioning Profiles` directory. The profile is for development device installs, not App Store or TestFlight distribution. The owner confirmed the profile covers the iPhone 18 Pro during build 99 acceptance.
 
-The target's team is therefore the best-supported intended team and should remain unchanged. No certificate was created, revoked, or replaced. No profile or device registration was created, edited, or replaced. The profile's device list could not be matched to the owner's iPhone because no physical iPhone was available to Cernan during this qualification.
+No certificate was created, revoked, or replaced. No profile or device registration was created, edited, or replaced. No Keychain item, ACL, search list, or persistent access setting changed. The dedicated Developer ID signing Keychain is not used for iOS builds.
 
 ## Build-number reconciliation
 
-The repository was at marketing version `2.5.5`, `BUILD_NUMBER` 93, and iOS `CURRENT_PROJECT_VERSION` 93. The `v2.5.5-build.95` release tag pointed to that source state, but its GitHub release contains a macOS universal DMG only; it is not evidence of an iOS build 95.
+The repository was at version `2.5.5`, `BUILD_NUMBER` 93, and iOS `CURRENT_PROJECT_VERSION` 93. The `v2.5.5-build.95` tag pointed to that source state, but its GitHub release contains a macOS universal DMG only; it is not evidence of an iOS build 95.
 
-The successful macOS release workflow explains the discrepancy. On its runner, `scripts/run_swift_tests.sh` incremented the shared counter 93 to 94, then `scripts/build_app.sh` incremented it 94 to 95. The runner used 95 for the macOS package and release tag but did not commit its working-counter changes. Thus 94 and 95 are consumed shared allocations, and the repository floor was reconciled to 95 before this iOS attempt. `scripts/build_ios.sh` then allocated build 96. That attempt failed during CodeSign; build 96 remains consumed. `VERSION` remains `2.5.5`; the next script-driven attempt will allocate 97 unless another counter-consuming workflow runs first. See the [successful release workflow run](https://github.com/JohnKFisher/Photos-Library-Sort-Helper/actions/runs/46931312327) and [Build 95 release](https://github.com/JohnKFisher/Photos-Library-Sort-Helper/releases/tag/v2.5.5-build.95).
+The successful macOS release workflow explains the discrepancy. On its runner, `scripts/run_swift_tests.sh` incremented the shared counter 93 to 94, then `scripts/build_app.sh` incremented it 94 to 95. The runner used 95 for the macOS package and release tag but did not commit its working-counter changes. Therefore 94 and 95 are consumed shared allocations, and the repository floor was reconciled to 95 before the iOS attempt. See the [successful release workflow run](https://github.com/JohnKFisher/Photos-Library-Sort-Helper/actions/runs/46931312327) and [Build 95 release](https://github.com/JohnKFisher/Photos-Library-Sort-Helper/releases/tag/v2.5.5-build.95).
 
-## Signing attempt and remaining gate
+## Historical signing attempts
 
-Build 96 failed during CodeSign with `errSecInternalComponent` and remains consumed. The owner then ran the repository's generic iOS archive command from Cernan Graphical Terminal; it completed without a Keychain prompt and produced build 97:
+- Build 96: the first script-driven iOS signing attempt failed during CodeSign with `errSecInternalComponent`; it remains consumed.
+- Build 97: the owner ran the generic iOS archive command from Cernan Graphical Terminal. It produced `PhotosSort-iOS-Internal-v2.5.5-build97.xcarchive`, signed by the expected identity and profile.
+- Build 98: the same command from a non-GUI agent shell listed the Apple Development identity but failed at CodeSign with `errSecInternalComponent`. `security show-keychain-info` in that shell returned “User interaction is not allowed.” Build 98 remains consumed. This indicates that ordinary non-GUI signing cannot use the identity from that security session; it does not by itself distinguish a locked/session-bound Keychain from private-key access-control behavior.
+- Build 99: a temporary one-shot Aqua LaunchAgent ran the existing project build script in Debug for a generic iOS destination without Keychain changes. The archive passed recursive strict and strict-symlink verification. The temporary runner was removed after evidence collection.
 
-`~/Development/Validation/Stage6E-PhotosSort-20261204/PhotosSort-iOS-Internal-v2.5.5-build97.xcarchive`
+## Physical-device acceptance
 
-The archive contains `PhotosSort.app`, its embedded development profile, and archive metadata. Its app bundle ID, version, build number, arm64 architecture, Apple Development identity, and Team ID agree. Recursive strict code-signature verification and strict symlink verification pass. The signed `application-identifier`, team entitlement, and `get-task-allow` match the profile; the signing certificate is one of the profile's `DeveloperCertificates`. The profile has six registered devices. The owner iPhone is not connected, so its membership is not yet confirmed.
+The owner accepted build 99 on the registered iPhone 18 Pro. Device detection, provisioning coverage, installation, app launch, and runtime testing all passed. This is the physical-device runtime acceptance for Stage 6E.
 
-To test ordinary non-GUI signing after build 97 succeeded, the same archive command was run from the non-GUI agent shell as build 98. Xcode listed the Apple Development identity, then CodeSign failed with `errSecInternalComponent`; build 98 remains consumed. In that shell, `security show-keychain-info` returned “User interaction is not allowed.” This isolates the failure to the non-GUI Keychain/private-key access path rather than a missing signing identity or profile. It does not distinguish a locked/session-bound Keychain from private-key access-control behavior.
+Build 101 changes only version/build metadata relative to that acceptance. The app source, bundle ID, entitlements, team, profile, signing identity, configuration, and scheme are unchanged. Another physical-device installation is not required unless a later change materially affects the qualified application. Wireless installation remains unqualified and is a Stage 9 item.
 
-The existing GUI-session architecture was then tested with build 99 using a temporary one-shot LaunchAgent in `gui/501`. It ran the existing fixed project build script in Debug for a generic iOS destination, completed unattended, and produced:
+## Permanent GUI-session archive operation
 
-`~/Development/Validation/Stage6E-PhotosSort-20261204/PhotosSort-iOS-Internal-v2.5.5-build99.xcarchive`
+The reusable operation extends the existing serial `com.sidelarklabs.signing-service` queue. It does not add another LaunchAgent and does not modify the separate macOS notarization service. The owner-controlled, mode-0600 registry maps project/lane IDs to the checkout, existing build script, Xcode project and scheme, build category/configuration, physical-device destination, archive action, output root, identity/certificate/team/profile, architectures, exact component entitlements, and time/size bounds. Callers provide only project and lane IDs. Unknown fields, unsafe paths, unsupported categories/actions, simulator destinations, and caller-supplied Xcode arguments are rejected. Each queued job is bound to the registry digest.
 
-The temporary LaunchAgent and runner were removed after the result was captured. The existing macOS Developer ID signing service remains unchanged. No certificate, profile, device registration, Keychain import, ACL, search-list, or persistent key-access setting was changed. Build 99 passed recursive strict and strict-symlink verification; its signed certificate matches its embedded profile, Team ID is `5Y9T5WZ4J3`, app ID is `com.sidelarklabs.photoslibrarysorthelper.ios`, version is `2.5.5`, build is `99`, architecture is arm64, and the profile has `get-task-allow=true`. The archive contains one dSYM. The certificate expires 2027-07-12 and the profile expires 2027-12-02.
+The worker executes the project's established build script, verifies exactly one build-counter increment, and publishes to a unique archive path using an exclusive rename. It then checks archive metadata, device platform, architectures, bundle/version/build, dSYMs, recursive full-strict signatures, separate strict-symlink verification, sealed resources, signing certificate and Team ID, component entitlements, the owner-pinned embedded provisioning-profile SHA-256, profile CMS signature/system-trust validation, entitlement grants, certificate membership, registered-device coverage, profile expiry, and expected profile UUID. The current approved profile digest is `8304d3385d41d6fe36f992d2ae5015b2b4db176ab139b18bd39f10de44e1d75e`. No unsigned or alternate-identity fallback is attempted. iOS development archives do not use macOS notarization, Gatekeeper, or stapling.
 
-**Remote qualification boundary:** the build-98 non-GUI result shows ordinary agent-shell builds cannot sign unattended from that security session. The successful build-99 Aqua job proves the existing GUI-session pattern can use the current Apple Development identity and profile without importing the identity into the dedicated Developer ID Keychain or changing persistent access settings. It does not prove that an iOS job can be initiated from Jemison: SSH to Jemison was refused from this qualification environment, and the existing macOS signing client does not accept iOS archive requests. If remote initiation is required, the smallest supported direction is a fixed iOS archive operation on the existing GUI-session queue, constrained to this approved project and fixed build settings. Do not accept arbitrary `xcodebuild` arguments or caller-supplied project code. Qualify its remote request path before relying on it.
+T3 initiated request `dabb6682-3baa-4112-a3a4-96c0cb5953f5` for build 101. It ran from 21:10:34 to 21:10:45 Cernan local time. `IOConsoleUsers` reported `CGSSessionScreenIsLocked=Yes` before and after the job. After verifier hardening, the same retained archive passed all checks again at 2026-12-05 02:31:35 UTC. The retained archive is:
 
-The repository counter is now `99`; builds 96 and 98 failed but remain consumed, and builds 97 and 99 produced verified archives. The next script-driven build allocates `100`. Marketing version remains `2.5.5`.
+`~/Development/Validation/Stage6E-PhotosSort-20261204/photos-sort-iOS-Internal-v2.5.5-build101.xcarchive`
 
-## Owner device installation and test steps
+Evidence reports version `2.5.5`, build `101`, scheme `PhotosSort`, app ID `com.sidelarklabs.photoslibrarysorthelper.ios`, Apple Development identity `Apple Development: John Fisher (PV5DE4PFQD)`, certificate SHA-1 `9274951717B111F438F18F8ADA028F2BF4670D70`, Team ID `5Y9T5WZ4J3`, arm64, and profile `a055964a-6928-4042-b6d8-438f30b5feec`. The exact owner-pinned profile digest and CMS signature/system trust validate; its certificate membership is correct, it lists six devices, and it expires 2027-12-02. Signed `application-identifier`, team entitlement, and `get-task-allow=true` match policy and are authorized by the profile. Recursive full-strict signature, separate strict-symlink, device-platform, resource-seal, and dSYM checks passed. Archive size is 11,449,440 bytes.
 
-For owner physical-device qualification, use build 99:
+The first permanent-service request allocated build 100 but omitted Xcode's explicit `archive` action. The script returned success without producing an `.xcarchive`, so the service correctly withheld publication. Build 100 remains consumed. The fixed lane now passes the explicit `archive` action; build 101 succeeded. The repository counter is `101`; the next script-driven build allocates `102`. Marketing version remains `2.5.5`.
 
-1. Connect and unlock the iPhone to Cernan. Accept **Trust This Computer** on the iPhone if prompted. On the iPhone, open **Settings → General → About** and confirm iOS 27 or later. Then list connected devices:
+### Remote initiation boundary
+
+T3 submission of the new operation is qualified by build 101. Ordinary SSH access from Jemison to the existing signer was previously qualified for macOS signing request `9645501c-494d-431c-8aeb-331e06f32a58`. This session's terminal is on Cernan; a local self-SSH check stopped at strict host-key verification, which was not bypassed. An `archive-ios` submission from Jemison was therefore not directly exercised. The operation is exposed through the same CLI and SSH shell route, but operation-specific cross-Mac SSH initiation remains a closeout qualification item.
+
+### Backup and remaining boundaries
+
+The centralized implementation, tests, registry, and documentation live under `~/Development/Tools/sidelark-signing`, which is included in the Cernan Restic source list and has no Git remote. The Photos project documentation and build counter are versioned and pushed in this repository. The latest Restic attempt while Cernan's screen was locked failed during password-source resolution (Keychain exit 36); rerun from the normally unlocked GUI login session before claiming backup coverage for these updates. Archives written under `~/Development/Validation` are not in the current Restic source list; archive-artifact backup coverage remains a Stage 9 consideration. Service restart recovery is implemented; physical restart and sleep/wake qualification remain Stage 9 items.
+
+## Install a signed build on a connected iPhone
+
+The owner already completed this procedure with build 99. For a later owner-approved wired install:
+
+1. Connect and unlock the iPhone to Cernan. Accept **Trust This Computer** if prompted. If requested, enable Developer Mode and restart the iPhone as directed. Use `xcrun devicectl list devices` and copy only the physical iPhone's UDID/`Identifier` value; omit a literal `(UDID)` annotation and do not use its ECID or another CoreDevice identifier.
+2. Set `ARCHIVE` to the verified path from `sidelark-sign status REQUEST-ID`, then verify provisioning coverage before installing:
 
    ```sh
-   xcrun devicectl list devices
+   (
+     set -o pipefail
+     ARCHIVE="$HOME/Development/Validation/Stage6E-PhotosSort-20261204/photos-sort-iOS-Internal-v2.5.5-build101.xcarchive"
+     DEVICE_ID="PASTE_PHYSICAL_IPHONE_UDID_HERE"
+     APP="$ARCHIVE/Products/Applications/PhotosSort.app"
+     PROFILE="$APP/embedded.mobileprovision"
+     /usr/bin/security cms -D -i "$PROFILE" | /usr/bin/python3 -c 'import plistlib,sys; p=plistlib.loads(sys.stdin.buffer.read()); ok=sys.argv[1] in p.get("ProvisionedDevices",[]); print("COVERED" if ok else "NOT COVERED"); sys.exit(0 if ok else 1)' "$DEVICE_ID" || { echo "Device is not covered by the embedded profile; stopping." >&2; exit 1; }
+     xcrun devicectl device install app --device "$DEVICE_ID" "$APP" || exit $?
+     xcrun devicectl device process launch --device "$DEVICE_ID" com.sidelarklabs.photoslibrarysorthelper.ios
+   )
    ```
 
-2. In Graphical Terminal, replace the placeholder with the `Identifier` shown for the physical iPhone and verify the embedded profile covers it:
+   The guarded subshell stops before installation unless the profile covers the physical device and leaves the interactive Terminal open. If coverage fails, stop and do not enable automatic registration or change the profile without approval.
 
-   ```sh
-   ARCHIVE="$HOME/Development/Validation/Stage6E-PhotosSort-20261204/PhotosSort-iOS-Internal-v2.5.5-build99.xcarchive"
-   DEVICE_ID="PASTE_DEVICE_IDENTIFIER_HERE"
-   PROFILE="$ARCHIVE/Products/Applications/PhotosSort.app/embedded.mobileprovision"
-   /usr/bin/security cms -D -i "$PROFILE" | /usr/bin/python3 -c 'import plistlib,sys; p=plistlib.loads(sys.stdin.buffer.read()); print("COVERED" if sys.argv[1] in p.get("ProvisionedDevices",[]) else "NOT COVERED")' "$DEVICE_ID"
-   ```
+3. The guarded snippet installs and launches the app. Confirm the app opens. Repeat full runtime acceptance only after a material app change; build 99's accepted runtime remains valid for metadata-only build 101.
 
-   Continue only if the output is `COVERED`. If it is `NOT COVERED`, stop; do not enable automatic device registration or change the profile without owner approval.
+4. During a smoke test, avoid **Commit All**. Do not delete an existing installation to work around a signing error because that can remove its app-container data.
 
-3. Install the qualified app bundle and launch it:
-
-   ```sh
-   xcrun devicectl device install app --device "$DEVICE_ID" \
-     "$ARCHIVE/Products/Applications/PhotosSort.app"
-   xcrun devicectl device process launch --device "$DEVICE_ID" \
-     com.sidelarklabs.photoslibrarysorthelper.ios
-   ```
-
-4. Confirm the home screen appears without an unexpected Photos prompt. Tap **Continue Sorting** to exercise the Photos path; choose an access level appropriate to the test, using Limited Access with a few non-sensitive items if preferred. Confirm a small set loads and review navigation remains responsive. Leave any staged decisions uncommitted during qualification; do not tap **Commit All** for this smoke test.
-
-5. Do not delete an existing installation to work around an identity or signature error; that can remove its app-container data. If installation refuses an update, stop and record the exact message for review.
-
-This is an iOS development-signed build. macOS Developer ID signing, notarization, Gatekeeper, and stapling do not apply. The owner must still confirm profile coverage for the physical iPhone, install build 99, and perform runtime acceptance. The [Apple physical-device signing guidance](https://developer.apple.com/documentation/xcode/running-your-app-on-simulated-or-physical-devices) covers development profiles and registered-device setup.
+For the archive command, onboarding projects, diagnostics, restart recovery, and maintenance, see the [central signing-service guide](../../../Tools/sidelark-signing/README.md). The [Apple physical-device signing guidance](https://developer.apple.com/documentation/xcode/running-your-app-on-simulated-or-physical-devices) covers development profiles and registered-device setup.
