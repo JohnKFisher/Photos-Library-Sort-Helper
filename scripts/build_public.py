@@ -321,8 +321,11 @@ def main() -> None:
                 for path in (unsigned_app / "Contents/Resources").rglob("*.bundle")
                 if path.is_dir()
             )
-            if not resource_bundles:
-                fail("The SwiftPM resource bundle is missing from the app.")
+            if resource_bundles:
+                fail(f"The app contains redundant SwiftPM resource bundles that iCloud may decorate with nested FinderInfo: {resource_bundles}.")
+            app_icon_path = unsigned_app / "Contents/Resources/AppIcon.icns"
+            if not app_icon_path.is_file() or app_icon_path.stat().st_size == 0:
+                fail("The app icon generated from the excluded icon catalog is missing or empty.")
             prohibited_nested_code = [
                 str(path.relative_to(unsigned_app))
                 for extension in ("*.framework", "*.xpc", "*.appex")
@@ -349,6 +352,8 @@ def main() -> None:
             "architectures": expected_architectures,
             "development_features_enabled": False,
             "swiftpm_resource_bundles": resource_bundles,
+            "icon_catalog_excluded_from_swiftpm": "Assets.xcassets (AppIcon only; emitted as Contents/Resources/AppIcon.icns)",
+            "app_icon": str(app_icon_path),
             "nested_code_outputs": prohibited_nested_code,
             "unsigned_app": str(unsigned_app),
             "source_after_build": source_after,

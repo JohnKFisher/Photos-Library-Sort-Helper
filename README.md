@@ -36,6 +36,6 @@ The Review menu also includes command-key shortcuts for scanning, stopping a sca
 
 - Current status and known limitations are tracked in [docs/WHERE_WE_STAND.md](docs/WHERE_WE_STAND.md).
 - Durable project decisions are tracked in [docs/DECISIONS.md](docs/DECISIONS.md).
-- The approved macOS Public build and delivery path is in [docs/MACOS_PUBLIC_DISTRIBUTION.md](docs/MACOS_PUBLIC_DISTRIBUTION.md), with the [build 106 qualification record](docs/MACOS_PUBLIC_2.5.5_106_QUALIFICATION.md).
+- The approved macOS Public build and delivery path is in [docs/MACOS_PUBLIC_DISTRIBUTION.md](docs/MACOS_PUBLIC_DISTRIBUTION.md), with the [build 106 failure record](docs/MACOS_PUBLIC_2.5.5_106_QUALIFICATION.md) and [build 107 qualification](docs/MACOS_PUBLIC_2.5.5_107_QUALIFICATION.md).
 - Agent instructions begin in [AGENTS.md](AGENTS.md).
 - The approved multiplatform design and implementation status are in [docs/planning/multiplatform-phase-1/README.md](docs/planning/multiplatform-phase-1/README.md) and [docs/WHERE_WE_STAND.md](docs/WHERE_WE_STAND.md).

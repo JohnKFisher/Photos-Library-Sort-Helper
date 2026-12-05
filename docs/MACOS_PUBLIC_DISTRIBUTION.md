@@ -19,12 +19,12 @@ On Cernan:
 1. Run the versioning and Swift test suites with `scripts/run_swift_tests.sh`. Tests must leave `BUILD_NUMBER` unchanged.
 2. Commit and push implementation and documentation. Reconcile the shared counter to the highest previously consumed number, including hosted workflow builds, and commit that floor.
 3. Run `scripts/allocate_public_build.sh`; inspect and commit the dedicated allocation commit.
-4. Run `scripts/build_public.py`. It snapshots the exact committed source with `git archive`, records commit/tree/archive provenance, builds a universal Release app from that snapshot, and checks the bundle identity, version/build, architecture, Photos entitlement and SwiftPM resource bundle. It rejects unexpected nested code.
+4. Run `scripts/build_public.py`. It snapshots the exact committed source with `git archive`, records commit/tree/archive provenance, builds a universal Release app from that snapshot, and checks the bundle identity, version/build, architectures, Photos entitlement, the generated `AppIcon.icns`, and absence of the redundant macOS SwiftPM resource bundle. It rejects unexpected nested code.
 5. Sign with the centralized Developer ID signing service using `Manifests/macos-signing-plan.json`; notarize and staple the app; package a DMG that places the app at its root; notarize and staple the DMG; then run the central verifier against both final artifacts and their Public manifests. Keep the generated candidate manifests and machine-readable evidence together.
 6. Retain the final app and DMG with the qualified retention workflow. Submit the app, app manifest, DMG, DMG manifest and required evidence to the registered `photos-sort` publisher entry. Publication may start only after app, DMG, notarization, stapling and full-strict verification pass.
 7. Confirm the service's published result and staged-copy evidence. Use its printed `remote-script` command to verify delivery on Jemison. Keep the previous version-numbered Homegrown Apps copy until owner runtime acceptance.
 
-The Homegrown Apps delivery verifier permits its documented FinderInfo behavior only on the outer `.app` bundle. Do not modify the exception or weaken verification if a staged copy fails. SwiftPM resource `.bundle` directories are permitted and must remain present; they are not nested executable-code bundles under the current policy.
+The Homegrown Apps delivery verifier permits its documented FinderInfo behavior only on the outer `.app` bundle. Do not modify the exception or weaken verification if a staged copy fails. The macOS package excludes `Assets.xcassets` from SwiftPM resource processing because it contains only app-icon artwork, which the existing build script compiles into `Contents/Resources/AppIcon.icns`; no macOS source reads `Bundle.module`. The iOS Xcode target keeps its own asset-catalog entry. This avoids shipping an unused nested `.bundle` that iCloud decorates with prohibited FinderInfo.
 
 ## GitHub releases
 
@@ -32,4 +32,4 @@ The `CI Tests` workflow runs tests only and never packages or increments a build
 
 ## Stage 6F.2 qualification
 
-See [Photos Library Sort Helper 2.5.5 build 106](MACOS_PUBLIC_2.5.5_106_QUALIFICATION.md) for source provenance, signing and notarization records, verification results, retention, publication request and owner acceptance status.
+See [build 106's retained qualification and delivery failure](MACOS_PUBLIC_2.5.5_106_QUALIFICATION.md) and [Photos Library Sort Helper 2.5.5 build 107](MACOS_PUBLIC_2.5.5_107_QUALIFICATION.md) for the final delivery qualification.

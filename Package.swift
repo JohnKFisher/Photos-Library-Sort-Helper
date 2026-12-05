@@ -24,9 +24,7 @@ let package = Package(
             name: "PhotosLibrarySortHelper",
             dependencies: ["PhotosSortCore"],
             path: "Sources/PhotoSortHelper",
-            resources: [
-                .process("Assets.xcassets")
-            ],
+            exclude: ["Assets.xcassets"],
             linkerSettings: [
                 // Embed Info.plist so the executable has a bundle identifier and usage strings.
                 .unsafeFlags([

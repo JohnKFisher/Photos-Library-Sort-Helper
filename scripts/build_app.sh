@@ -55,7 +55,6 @@ ARM_BIN_DIR="$(swift build -c release --triple "$ARM_TRIPLE" $BUILD_SYSTEM_FLAG 
 X86_BIN_DIR="$(swift build -c release --triple "$X86_TRIPLE" $BUILD_SYSTEM_FLAG --show-bin-path)"
 ARM_EXECUTABLE_PATH="$ARM_BIN_DIR/$EXECUTABLE_NAME"
 X86_EXECUTABLE_PATH="$X86_BIN_DIR/$EXECUTABLE_NAME"
-RESOURCE_BUNDLE_PATH="$ARM_BIN_DIR/${EXECUTABLE_NAME}_${EXECUTABLE_NAME}.bundle"
 ICONSET_SOURCE_DIR="$ROOT_DIR/Sources/PhotoSortHelper/Assets.xcassets/AppIcon.appiconset"
 ICONSET_TMP_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/photosort-icon.XXXXXX")"
 ICONSET_TMP_DIR="$ICONSET_TMP_ROOT/AppIcon.iconset"
@@ -72,11 +71,6 @@ fi
 
 if [[ ! -f "$X86_EXECUTABLE_PATH" ]]; then
     echo "Missing x86_64 executable at: $X86_EXECUTABLE_PATH" >&2
-    exit 1
-fi
-
-if [[ ! -d "$RESOURCE_BUNDLE_PATH" ]]; then
-    echo "Missing resource bundle at: $RESOURCE_BUNDLE_PATH" >&2
     exit 1
 fi
 
@@ -98,7 +92,6 @@ mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources"
 
 lipo -create "$ARM_EXECUTABLE_PATH" "$X86_EXECUTABLE_PATH" -output "$APP_DIR/Contents/MacOS/$EXECUTABLE_NAME"
 cp "$BUILD_INFO_PLIST_PATH" "$APP_DIR/Contents/Info.plist"
-cp -R "$RESOURCE_BUNDLE_PATH" "$APP_DIR/Contents/Resources/"
 if [[ -n "${SIDELARK_BUILD_EVIDENCE_FILE:-}" ]]; then
     if [[ ! -f "$SIDELARK_BUILD_EVIDENCE_FILE" ]]; then
         echo "Missing Public build evidence: $SIDELARK_BUILD_EVIDENCE_FILE" >&2
