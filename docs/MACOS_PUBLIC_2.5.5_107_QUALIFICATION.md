@@ -2,7 +2,7 @@
 
 Build category: Public
 
-Status: technical qualification and Cernan Homegrown Apps publication passed. Jemison confirmation and owner runtime acceptance remain pending. Do not begin the next application migration before acceptance.
+Status: formally accepted on 2026-12-05 after technical qualification, Cernan Homegrown Apps publication, Jemison cross-Mac verification, and owner runtime acceptance.
 
 ## Approved identity
 
@@ -13,7 +13,7 @@ Status: technical qualification and Cernan Homegrown Apps publication passed. Je
 - Build number: `107` (shared macOS/iOS counter)
 - Architectures: `arm64`, `x86_64`
 - Photos entitlement: `com.apple.security.personal-information.photos-library`
-- Previous version-numbered app: `Photos Library Sort Helper 2.5.5 (90).app`, retained until owner acceptance
+- Previous version-numbered app: `Photos Library Sort Helper 2.5.5 (90).app`; it was already absent from Homegrown Apps when retirement to Trash was attempted after acceptance
 
 ## Packaging and source provenance
 
@@ -40,7 +40,7 @@ Publisher request `604f6d64-93f8-4e58-bb9b-5d820049fa1c` retained and published 
 
 The publisher returned `accepted_with_delivery_metadata_warning`: the only warning is the already-qualified FinderInfo on the outer app bundle. The published app has no nested bundles; health inventory reports `nested_bundles: []`. The narrow outer-bundle exception was not changed. The publisher's in-sandbox retained-DMG check could not read the format or mount the image (`Device not configured`); it applied its documented compensation to the previously full-strict-verified, byte-identical DMG and passed the remaining signed-image, staple, and Gatekeeper checks. This did not block retention or publication.
 
-Build 106's failed publication and retained artifacts are documented in the [build 106 record](MACOS_PUBLIC_2.5.5_106_QUALIFICATION.md). The old version-numbered app remains installed. The owner may move that old copy to Trash after accepting the replacement.
+Build 106's failed publication and retained artifacts are documented in the [build 106 record](MACOS_PUBLIC_2.5.5_106_QUALIFICATION.md). The owner confirmed that build 107 passed Jemison cross-Mac verification and runtime acceptance on 2026-12-05. The stable-name app and permanent build-107 retention archive were verified present. The build-90 app was already absent from Homegrown Apps; `/usr/bin/trash` reported that the requested path did not exist, so no app or retained archive was removed by this closeout.
 
 ## Jemison delivery confirmation
 
@@ -54,9 +54,11 @@ It verifies the synchronized stable-name app on Jemison and records the cross-Ma
 
 ## Owner runtime acceptance
 
+The owner accepted build 107 after the following checks on Cernan and Jemison:
+
 1. Quit any running Photos Library Sort Helper instance. In Finder, open **Homegrown Apps** and launch **Photos Library Sort Helper.app**.
 2. Confirm the Finder icon and the icon in About look correct. About should report **Version 2.5.5 (Build 107)**. Open Settings and confirm existing preferences appear intact.
 3. If checking Photos access, browse a read-only scan and do not queue album changes or commit actions. For Folder-mode writes, use a disposable copied folder. No Photos assets need to be changed for this smoke test.
 4. Repeat the icon, About, launch, and settings checks on Jemison after the cross-Mac confirmation succeeds.
 
-Do not run the old version-numbered app and the stable-name replacement at the same time. Both use the same bundle identity and local data. Keep the old app until the owner accepts build 107.
+Do not run the old version-numbered app and the stable-name replacement at the same time. Both use the same bundle identity and local data. Acceptance is complete; the stable-name application remains intact and the retained build archives are preserved.
